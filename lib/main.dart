@@ -1,49 +1,54 @@
-
-
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-import 'screens/role_selection_page.dart';
-import 'screens/patient_page.dart';
-import 'screens/admin_page.dart';
+import 'firebase_options.dart';
+import 'splash_screen.dart';
+import 'services/queue_service.dart';
 
-void main() {
-  runApp(const HospitalQueueApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Load saved tickets before starting the app
+  await QueueService.instance.loadTickets();
+
+  runApp(const MyTicketApp());
 }
 
-class HospitalQueueApp extends StatelessWidget {
-  const HospitalQueueApp({super.key});
+class MyTicketApp extends StatelessWidget {
+  const MyTicketApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Hospital Queue',
+      title: 'MyTicket',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1769AA),
-        ),
         useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF2563EB),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: Color(0xFF1E293B),
+          centerTitle: true,
+          elevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 2,
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
       ),
-      home: Builder(
-        builder: (navigatorContext) {
-          return RoleSelectionPage(
-            onPatientTap: () {
-              Navigator.of(navigatorContext).push(
-                MaterialPageRoute(
-                  builder: (_) => const PatientPage(),
-                ),
-              );
-            },
-            onAdminTap: () {
-              Navigator.of(navigatorContext).push(
-                MaterialPageRoute(
-                  builder: (_) => const AdminPage(),
-                ),
-              );
-            },
-          );
-        },
-      ),
+      home: const SplashScreen(),
     );
   }
 }

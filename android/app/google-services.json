@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1038883571182",
+    "project_id": "myticket-hospital",
+    "storage_bucket": "myticket-hospital.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1038883571182:android:5365d28b6d440e4883faff",
+        "android_client_info": {
+          "package_name": "com.example.hospital_queue"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAPmT6ZIhVFDxbX6Wo7lfHKYpyaarVCQxA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
