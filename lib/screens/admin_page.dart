@@ -1,8 +1,15 @@
-
+﻿
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/doctor.dart';
+import '../models/specialty.dart';
 import '../models/ticket.dart';
+import '../services/doctor_service.dart';
+import '../services/appointment_service.dart';
 import '../services/queue_service.dart';
+
+const Color primaryColor = Color(0xFF2563EB);
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
@@ -12,160 +19,59 @@ class AdminPage extends StatefulWidget {
 }
 
 class _AdminPageState extends State<AdminPage> {
-  final QueueService queueService = QueueService.instance;
-
-  String selectedService = 'Consultation générale';
-
-  bool isCallingNext = false;
-  final Set<String> finishingTicketIds = {};
-
-  final List<String> services = [
-    'Consultation générale',
-    'Pédiatrie',
-    'Cardiologie',
-    'Ophtalmologie',
-    'Dermatologie',
-    'ORL',
-    'Gynécologie',
-    'Dentisterie',
-    'Analyses médicales',
-  ];
+  List<Specialty> specialties = [];
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    queueService.addListener(_refresh);
+    _loadSpecialties();
   }
 
-  @override
-  void dispose() {
-    queueService.removeListener(_refresh);
-    super.dispose();
-  }
-
-  // Refresh the screen when Firestore data changes.
-  void _refresh() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  // Return the sorting priority for each ticket status.
-  int _statusOrder(String status) {
-    switch (status) {
-      case 'En cours':
-        return 0;
-      case 'En attente':
-        return 1;
-      case 'Terminé':
-        return 2;
-      default:
-        return 3;
-    }
-  }
-
-  // Call the next patient from Firestore.
-  Future<void> _callNext() async {
-    if (isCallingNext) return;
-
-    setState(() {
-      isCallingNext = true;
-    });
-
+  Future<void> _loadSpecialties() async {
     try {
-      await queueService.callNext(
-        service: selectedService,
+      final result = await DoctorService.instance.getSpecialties();
+
+      if (!mounted) return;
+
+      setState(() {
+        specialties = result;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => isLoading = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : $e')),
       );
+    }
+  }
+
+  Future<void> _seedDemoData() async {
+    try {
+      await DoctorService.instance.seedDemoDataIfMissing();
+      await _loadSpecialties();
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Le prochain patient a été appelé.'),
+          content: Text('Données de démonstration initialisées.'),
         ),
       );
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erreur lors de l’appel : $e'),
-        ),
+        SnackBar(content: Text('Erreur : $e')),
       );
-    } finally {
-      if (mounted) {
-        setState(() {
-          isCallingNext = false;
-        });
-      }
-    }
-  }
-
-  // Finish the patient's consultation in Firestore.
-  Future<void> _finishTicket(Ticket ticket) async {
-    if (finishingTicketIds.contains(ticket.id)) return;
-
-    setState(() {
-      finishingTicketIds.add(ticket.id);
-    });
-
-    try {
-      await queueService.finishTicket(ticket.id);
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('La consultation est terminée.'),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erreur lors de la clôture : $e'),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          finishingTicketIds.remove(ticket.id);
-        });
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final allTickets = queueService.tickets;
-
-    final tickets = allTickets
-        .where((ticket) => ticket.service == selectedService)
-        .toList();
-
-    final waitingTickets = tickets
-        .where((ticket) => ticket.status == 'En attente')
-        .toList();
-
-    final currentTickets = tickets
-        .where((ticket) => ticket.status == 'En cours')
-        .toList();
-
-    final finishedTickets = tickets
-        .where((ticket) => ticket.status == 'Terminé')
-        .toList();
-
-    final sortedTickets = List<Ticket>.from(tickets)
-      ..sort((a, b) {
-        final order = _statusOrder(a.status)
-            .compareTo(_statusOrder(b.status));
-
-        if (order != 0) return order;
-
-        return a.createdAt.compareTo(b.createdAt);
-      });
-
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -174,20 +80,19 @@ class _AdminPageState extends State<AdminPage> {
         ),
         actions: [
           IconButton(
+            onPressed: _loadSpecialties,
             icon: const Icon(Icons.refresh),
             tooltip: 'Actualiser',
-            onPressed: _refresh,
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: RefreshIndicator(
+        onRefresh: _loadSpecialties,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [
@@ -203,7 +108,7 @@ class _AdminPageState extends State<AdminPage> {
                   Icon(
                     Icons.admin_panel_settings_outlined,
                     color: Colors.white,
-                    size: 35,
+                    size: 38,
                   ),
                   SizedBox(height: 14),
                   Text(
@@ -216,98 +121,661 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Gérez les patients et les files d’attente.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
+                    'Gestion des spécialités, médecins et rendez-vous.',
+                    style: TextStyle(color: Colors.white70),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 25),
+            const SizedBox(height: 24),
 
-            const Text(
-              'Service médical',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: selectedService,
-                  isExpanded: true,
-                  icon: const Icon(
-                    Icons.keyboard_arrow_down,
-                    color: Color(0xFF2563EB),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Spécialités médicales',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  items: services.map((service) {
-                    return DropdownMenuItem<String>(
-                      value: service,
-                      child: Text(service),
+                ),
+                Text(
+                  '${specialties.length}',
+                  style: const TextStyle(
+                    color: primaryColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            if (isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(30),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (specialties.isEmpty)
+              _EmptyCard(
+                message: 'Aucune spécialité disponible.',
+                icon: Icons.medical_services_outlined,
+              )
+            else
+              ...specialties.map(
+                (specialty) => _SpecialtyCard(
+                  specialty: specialty,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SpecialtyDoctorsPage(
+                          specialty: specialty,
+                        ),
+                      ),
                     );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() {
-                        selectedService = value;
-                      });
-                    }
                   },
                 ),
               ),
+
+            const SizedBox(height: 20),
+
+            OutlinedButton.icon(
+              onPressed: _seedDemoData,
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Initialiser les données de démonstration'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
+              ),
             ),
 
-            const SizedBox(height: 25),
+            const SizedBox(height: 12),
+
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const TicketHistoryPage(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.confirmation_number_outlined),
+              label: const Text('Tous les tickets'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 55),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SpecialtyCard extends StatelessWidget {
+  final Specialty specialty;
+  final VoidCallback onTap;
+
+  const _SpecialtyCard({
+    required this.specialty,
+    required this.onTap,
+  });
+
+  IconData _getIcon(String name) {
+    final value = name.toLowerCase();
+
+    if (value.contains('cardio')) return Icons.favorite;
+    if (value.contains('pédiatr') || value.contains('pediatr')) {
+      return Icons.child_care;
+    }
+    if (value.contains('dermato')) return Icons.face;
+    if (value.contains('ophtalmo')) return Icons.visibility;
+    if (value.contains('dent')) return Icons.health_and_safety;
+    if (value.contains('orl')) return Icons.hearing;
+    if (value.contains('gyn')) return Icons.pregnant_woman;
+    if (value.contains('analys')) return Icons.biotech;
+
+    return Icons.medical_services;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: SizedBox(
+          height: 105,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0E7FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    _getIcon(specialty.name),
+                    color: primaryColor,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        specialty.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        specialty.description.isEmpty
+                            ? 'Gestion de la spécialité'
+                            : specialty.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.grey,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  color: primaryColor,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SpecialtyDoctorsPage extends StatefulWidget {
+  final Specialty specialty;
+
+  const SpecialtyDoctorsPage({
+    super.key,
+    required this.specialty,
+  });
+
+  @override
+  State<SpecialtyDoctorsPage> createState() =>
+      _SpecialtyDoctorsPageState();
+}
+
+class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
+  List<Doctor> doctors = [];
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> appointments = [];
+
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDoctors();
+  }
+
+  Future<void> _loadDoctors() async {
+    try {
+      final results = await Future.wait([
+        DoctorService.instance.getDoctorsBySpecialty(
+          widget.specialty.id,
+        ),
+        AppointmentService.instance.getAppointmentsForDate(
+          DateTime.now(),
+        ),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        doctors = results[0] as List<Doctor>;
+        appointments = results[1]
+            as List<QueryDocumentSnapshot<Map<String, dynamic>>>;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => isLoading = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : $e')),
+      );
+    }
+  }
+
+  int _appointmentCount(String doctorId) {
+    return appointments.where((appointment) {
+      return appointment.data()['doctorId'] == doctorId;
+    }).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.specialty.name),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadDoctors,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              'Médecins - ${widget.specialty.name}',
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'Sélectionnez un médecin pour gérer ses rendez-vous.',
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 18),
+
+            if (isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(30),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (doctors.isEmpty)
+              const _EmptyCard(
+                message: 'Aucun médecin dans cette spécialité.',
+                icon: Icons.person_off_outlined,
+              )
+            else
+              ...doctors.map((doctor) {
+                final count = _appointmentCount(doctor.id);
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DoctorManagementPage(
+                            doctor: doctor,
+                            specialty: widget.specialty,
+                          ),
+                        ),
+                      );
+                    },
+                    child: SizedBox(
+                      height: 105,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                        ),
+                        child: Row(
+                          children: [
+                            const CircleAvatar(
+                              radius: 27,
+                              backgroundColor: Color(0xFFE0E7FF),
+                              child: Icon(
+                                Icons.person,
+                                color: primaryColor,
+                                size: 30,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    doctor.fullName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '$count rendez-vous aujourd’hui',
+                                    style: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_ios,
+                              color: primaryColor,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class DoctorManagementPage extends StatefulWidget {
+  final Doctor doctor;
+  final Specialty specialty;
+
+  const DoctorManagementPage({
+    super.key,
+    required this.doctor,
+    required this.specialty,
+  });
+
+  @override
+  State<DoctorManagementPage> createState() =>
+      _DoctorManagementPageState();
+}
+
+class _DoctorManagementPageState extends State<DoctorManagementPage> {
+  final QueueService queueService = QueueService.instance;
+  final AppointmentService appointmentService =
+      AppointmentService.instance;
+
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> appointments = [];
+
+  bool isLoading = true;
+  bool isCallingNext = false;
+
+  final Set<String> processingIds = {};
+  final Set<String> finishingIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    queueService.addListener(_refresh);
+    _loadAppointments();
+  }
+
+  @override
+  void dispose() {
+    queueService.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadAppointments() async {
+    try {
+      final result = await appointmentService.getAppointmentsForDate(
+        DateTime.now(),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        appointments = result.where((appointment) {
+          return appointment.data()['doctorId'] == widget.doctor.id;
+        }).toList();
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => isLoading = false);
+
+      _message('Erreur de chargement : $e');
+    }
+  }
+
+  void _message(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _checkIn(
+    QueryDocumentSnapshot<Map<String, dynamic>> appointment,
+  ) async {
+    if (processingIds.contains(appointment.id)) return;
+
+    setState(() => processingIds.add(appointment.id));
+
+    try {
+      final number = await appointmentService.checkInAppointment(
+        appointment.id,
+      );
+
+      await _loadAppointments();
+
+      _message('Présence confirmée. Ticket : $number');
+    } catch (e) {
+      _message('Erreur : $e');
+    } finally {
+      if (mounted) {
+        setState(() => processingIds.remove(appointment.id));
+      }
+    }
+  }
+
+  Future<void> _markAbsent(
+    QueryDocumentSnapshot<Map<String, dynamic>> appointment,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirmer l’absence'),
+        content: const Text(
+          'Voulez-vous vraiment marquer ce patient comme absent ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirmer'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => processingIds.add(appointment.id));
+
+    try {
+      await appointmentService.markAppointmentAbsent(appointment.id);
+      await _loadAppointments();
+
+      _message('Patient marqué absent.');
+    } catch (e) {
+      _message('Erreur : $e');
+    } finally {
+      if (mounted) {
+        setState(() => processingIds.remove(appointment.id));
+      }
+    }
+  }
+
+  Future<void> _callNext() async {
+    if (isCallingNext) return;
+
+    setState(() => isCallingNext = true);
+
+    try {
+      await queueService.callNext(
+        doctorId: widget.doctor.id,
+      );
+
+      _message('Appel du prochain patient effectué.');
+    } catch (e) {
+      _message('Erreur : $e');
+    } finally {
+      if (mounted) setState(() => isCallingNext = false);
+    }
+  }
+
+  Future<void> _finishTicket(Ticket ticket) async {
+    if (finishingIds.contains(ticket.id)) return;
+
+    setState(() => finishingIds.add(ticket.id));
+
+    try {
+      await queueService.finishTicket(ticket.id);
+      _message('Consultation terminée.');
+    } catch (e) {
+      _message('Erreur : $e');
+    } finally {
+      if (mounted) setState(() => finishingIds.remove(ticket.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tickets = queueService.tickets.where((ticket) {
+      return ticket.doctorId == widget.doctor.id;
+    }).toList();
+
+    final waiting = tickets
+        .where((ticket) => ticket.status == 'En attente')
+        .toList();
+
+    final current = tickets
+        .where((ticket) => ticket.status == 'En cours')
+        .toList();
+
+    final finished = tickets
+        .where((ticket) =>
+            ticket.status == 'Terminé' ||
+            ticket.status == 'TerminÃ©' ||
+            ticket.status == 'TerminÃƒÂ©')
+        .toList();
+
+    final sortedTickets = [...tickets]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.doctor.fullName),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadAppointments,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0E7FF),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.medical_services,
+                    color: primaryColor,
+                    size: 30,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    widget.doctor.fullName,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    widget.specialty.name,
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
 
             const Text(
-              'Vue d’ensemble',
+              'Vue d’ensemble de la file',
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
               ),
             ),
+
             const SizedBox(height: 12),
 
             Row(
               children: [
                 Expanded(
-                  child: _buildCounter(
-                    'En attente',
-                    waitingTickets.length,
-                    Colors.orange,
-                    Icons.hourglass_empty,
+                  child: _CounterCard(
+                    title: 'En attente',
+                    count: waiting.length,
+                    color: Colors.orange,
+                    icon: Icons.hourglass_empty,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildCounter(
-                    'En cours',
-                    currentTickets.length,
-                    Colors.blue,
-                    Icons.person_search,
+                  child: _CounterCard(
+                    title: 'En cours',
+                    count: current.length,
+                    color: Colors.blue,
+                    icon: Icons.person_search,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildCounter(
-                    'Terminés',
-                    finishedTickets.length,
-                    Colors.green,
-                    Icons.check_circle_outline,
+                  child: _CounterCard(
+                    title: 'Terminés',
+                    count: finished.length,
+                    color: Colors.green,
+                    icon: Icons.check_circle_outline,
                   ),
                 ),
               ],
@@ -320,56 +788,51 @@ class _AdminPageState extends State<AdminPage> {
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
               ),
             ),
-            const SizedBox(height: 12),
 
-            if (currentTickets.isEmpty)
-              _buildEmptyMessage(
-                'Aucun patient en cours de consultation.',
+            const SizedBox(height: 10),
+
+            if (current.isEmpty)
+              const _EmptyCard(
+                message: 'Aucun patient en consultation.',
+                icon: Icons.person_outline,
               )
             else
-              _buildCurrentTicket(currentTickets.first),
+              _CurrentTicketCard(
+                ticket: current.first,
+                isLoading: finishingIds.contains(current.first.id),
+                onFinish: () => _finishTicket(current.first),
+              ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             SizedBox(
-              width: double.infinity,
-              height: 55,
+              height: 52,
               child: ElevatedButton.icon(
-                onPressed: currentTickets.isEmpty &&
-                    waitingTickets.isNotEmpty &&
-                    !isCallingNext
+                onPressed: current.isEmpty &&
+                        waiting.isNotEmpty &&
+                        !isCallingNext
                     ? _callNext
                     : null,
                 icon: isCallingNext
                     ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Icon(Icons.campaign_outlined),
                 label: Text(
                   isCallingNext
                       ? 'Appel en cours...'
                       : 'Appeler le suivant',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: primaryColor,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  disabledForegroundColor: Colors.grey.shade600,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
                 ),
               ),
             ),
@@ -377,61 +840,326 @@ class _AdminPageState extends State<AdminPage> {
             const SizedBox(height: 25),
 
             const Text(
-              'Liste des patients',
+              'Rendez-vous du jour',
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
               ),
             ),
-            const SizedBox(height: 5),
 
-            Text(
-              '${tickets.length} patient(s) dans $selectedService',
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 13,
+            const SizedBox(height: 10),
+
+            if (isLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (appointments.isEmpty)
+              const _EmptyCard(
+                message: 'Aucun rendez-vous prévu pour ce médecin.',
+                icon: Icons.calendar_today_outlined,
+              )
+            else
+              ...appointments.map(_buildAppointmentCard),
+
+            const SizedBox(height: 25),
+
+            const Text(
+              'Liste des tickets',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 12),
+
+            const SizedBox(height: 10),
 
             if (sortedTickets.isEmpty)
-              _buildEmptyMessage(
-                'Aucun patient enregistré pour ce service.',
+              const _EmptyCard(
+                message: 'Aucun ticket pour ce médecin.',
+                icon: Icons.confirmation_number_outlined,
               )
             else
               ...sortedTickets.map(
-                    (ticket) => _buildTicketCard(ticket),
+                (ticket) => _TicketCard(ticket: ticket),
               ),
-
-            const SizedBox(height: 25),
           ],
         ),
       ),
     );
   }
 
-  // Build a statistics card.
-  Widget _buildCounter(
-      String title,
-      int count,
-      Color color,
-      IconData icon,
-      ) {
+  Widget _buildAppointmentCard(
+    QueryDocumentSnapshot<Map<String, dynamic>> appointment,
+  ) {
+    final data = appointment.data();
+
+    final patientName = data['patientName'] as String? ?? 'Patient';
+    final time = data['timeSlot'] as String? ?? '';
+    final status = data['status'] as String? ?? 'confirmed';
+
+    final isProcessing = processingIds.contains(appointment.id);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const CircleAvatar(
+                  backgroundColor: Color(0xFFE0E7FF),
+                  child: Icon(Icons.person, color: primaryColor),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    patientName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                Text(
+                  time,
+                  style: const TextStyle(
+                    color: primaryColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            _AppointmentStatus(status: status),
+
+            if (status == 'confirmed') ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: isProcessing
+                          ? null
+                          : () => _checkIn(appointment),
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: const Text('Confirmer présence'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Marquer absent',
+                    onPressed: isProcessing
+                        ? null
+                        : () => _markAbsent(appointment),
+                    icon: const Icon(
+                      Icons.person_off_outlined,
+                      color: Colors.red,
+                    ),
+                  ),
+                ],
+              ),
+              if (isProcessing) const LinearProgressIndicator(),
+            ],
+
+            if (status == 'checked_in')
+              Text(
+                'Ticket : ${data['ticketNumber'] ?? '-'}',
+                style: const TextStyle(
+                  color: Colors.green,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TicketHistoryPage extends StatefulWidget {
+  const TicketHistoryPage({super.key});
+
+  @override
+  State<TicketHistoryPage> createState() => _TicketHistoryPageState();
+}
+
+class _TicketHistoryPageState extends State<TicketHistoryPage> {
+  final QueueService queueService = QueueService.instance;
+  final TextEditingController searchController = TextEditingController();
+
+  bool showAll = false;
+  String searchText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    queueService.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    queueService.removeListener(_refresh);
+    searchController.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  bool _sameDay(DateTime a, DateTime b) {
+    return a.year == b.year &&
+        a.month == b.month &&
+        a.day == b.day;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateTime.now();
+
+    final tickets = queueService.tickets.where((ticket) {
+      if (!showAll && !_sameDay(ticket.createdAt, today)) {
+        return false;
+      }
+
+      if (searchText.trim().isEmpty) return true;
+
+      final query = searchText.toLowerCase();
+
+      return ticket.number.toLowerCase().contains(query) ||
+          (ticket.patientName ?? '').toLowerCase().contains(query) ||
+          (ticket.doctorName ?? '').toLowerCase().contains(query) ||
+          ticket.service.toLowerCase().contains(query);
+    }).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Tous les tickets'),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: searchController,
+              onChanged: (value) {
+                setState(() => searchText = value);
+              },
+              decoration: InputDecoration(
+                hintText: 'Rechercher un ticket ou un patient...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: searchText.isNotEmpty
+                    ? IconButton(
+                        onPressed: () {
+                          searchController.clear();
+                          setState(() => searchText = '');
+                        },
+                        icon: const Icon(Icons.close),
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  label: Text('Aujourd’hui'),
+                  icon: Icon(Icons.today),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text('Tous'),
+                  icon: Icon(Icons.history),
+                ),
+              ],
+              selected: {showAll},
+              onSelectionChanged: (selection) {
+                setState(() => showAll = selection.first);
+              },
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${tickets.length} ticket(s)',
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Expanded(
+            child: tickets.isEmpty
+                ? const Center(
+                    child: Text('Aucun ticket trouvé.'),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: tickets.length,
+                    itemBuilder: (context, index) {
+                      return _TicketCard(ticket: tickets[index]);
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CounterCard extends StatelessWidget {
+  final String title;
+  final int count;
+  final Color color;
+  final IconData icon;
+
+  const _CounterCard({
+    required this.title,
+    required this.count,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          vertical: 16,
+          vertical: 15,
           horizontal: 4,
         ),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 25),
+            Icon(icon, color: color, size: 23),
             const SizedBox(height: 8),
             Text(
               '$count',
               style: TextStyle(
-                fontSize: 25,
+                fontSize: 23,
                 fontWeight: FontWeight.bold,
                 color: color,
               ),
@@ -440,104 +1168,139 @@ class _AdminPageState extends State<AdminPage> {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11),
+              style: const TextStyle(fontSize: 10),
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  // Build an empty-state message.
-  Widget _buildEmptyMessage(String message) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.info_outline,
-              color: Colors.grey,
-              size: 28,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: Colors.grey.shade700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+class _CurrentTicketCard extends StatelessWidget {
+  final Ticket ticket;
+  final bool isLoading;
+  final VoidCallback onFinish;
 
-  // Build the current patient's ticket card.
-  Widget _buildCurrentTicket(Ticket ticket) {
-    final isFinishing = finishingTicketIds.contains(ticket.id);
+  const _CurrentTicketCard({
+    required this.ticket,
+    required this.isLoading,
+    required this.onFinish,
+  });
 
+  @override
+  Widget build(BuildContext context) {
     return Card(
       color: const Color(0xFFDBEAFE),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Row(
           children: [
             const CircleAvatar(
-              radius: 28,
-              backgroundColor: Color(0xFF2563EB),
+              radius: 27,
+              backgroundColor: primaryColor,
               child: Icon(
                 Icons.person,
                 color: Colors.white,
-                size: 30,
+                size: 28,
               ),
             ),
-            const SizedBox(width: 15),
-
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Ticket actuel',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: Colors.black54),
                   ),
-                  const SizedBox(height: 5),
                   Text(
                     ticket.number,
                     style: const TextStyle(
-                      fontSize: 25,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF2563EB),
+                      color: primaryColor,
                     ),
                   ),
-                  Text(
-                    ticket.service,
-                    style: const TextStyle(fontSize: 13),
-                  ),
+                  Text(ticket.patientName ?? ticket.service),
                 ],
               ),
             ),
-
             IconButton(
               tooltip: 'Terminer la consultation',
-              onPressed: isFinishing
-                  ? null
-                  : () => _finishTicket(ticket),
-              icon: isFinishing
-                  ? const SizedBox(
-                width: 25,
-                height: 25,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                ),
-              )
+              onPressed: isLoading ? null : onFinish,
+              icon: isLoading
+                  ? const CircularProgressIndicator()
                   : const Icon(
-                Icons.check_circle,
-                color: Colors.green,
-                size: 32,
+                      Icons.check_circle,
+                      color: Colors.green,
+                      size: 32,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketCard extends StatelessWidget {
+  final Ticket ticket;
+
+  const _TicketCard({required this.ticket});
+
+  @override
+  Widget build(BuildContext context) {
+    final isWaiting = ticket.status == 'En attente';
+    final isCurrent = ticket.status == 'En cours';
+
+    final color = isWaiting
+        ? Colors.orange
+        : isCurrent
+            ? Colors.blue
+            : Colors.green;
+
+    final status = ticket.status == 'TerminÃ©' ||
+            ticket.status == 'TerminÃƒÂ©'
+        ? 'Terminé'
+        : ticket.status;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 9),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: color.withValues(alpha: 0.12),
+          child: Icon(Icons.person, color: color),
+        ),
+        title: Text(
+          ticket.number,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          '${ticket.patientName ?? 'Patient'}'
+          '\n${ticket.doctorName ?? ticket.service}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        isThreeLine: true,
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              isWaiting
+                  ? Icons.hourglass_empty
+                  : isCurrent
+                      ? Icons.person_search
+                      : Icons.check_circle,
+              color: color,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              status,
+              style: TextStyle(
+                color: color,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
@@ -545,58 +1308,66 @@ class _AdminPageState extends State<AdminPage> {
       ),
     );
   }
+}
 
-  // Build a ticket card with its current status.
-  Widget _buildTicketCard(Ticket ticket) {
-    Color statusColor;
-    IconData statusIcon;
+class _AppointmentStatus extends StatelessWidget {
+  final String status;
 
-    if (ticket.status == 'En attente') {
-      statusColor = Colors.orange;
-      statusIcon = Icons.hourglass_empty;
-    } else if (ticket.status == 'En cours') {
-      statusColor = Colors.blue;
-      statusIcon = Icons.person_search;
-    } else {
-      statusColor = Colors.green;
-      statusIcon = Icons.check_circle;
-    }
+  const _AppointmentStatus({required this.status});
 
-    return Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: statusColor.withValues(alpha: 0.12),
-          child: Icon(
-            Icons.person,
-            color: statusColor,
-          ),
-        ),
-        title: Text(
-          ticket.number,
-          style: const TextStyle(
+  @override
+  Widget build(BuildContext context) {
+    final label = status == 'checked_in'
+        ? 'Présence confirmée'
+        : status == 'absent'
+            ? 'Absent'
+            : 'En attente de présence';
+
+    final color = status == 'checked_in'
+        ? Colors.green
+        : status == 'absent'
+            ? Colors.red
+            : Colors.orange;
+
+    return Row(
+      children: [
+        Icon(Icons.circle, size: 9, color: color),
+        const SizedBox(width: 7),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
             fontWeight: FontWeight.bold,
+            fontSize: 12,
           ),
         ),
-        subtitle: Text(
-          ticket.service,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      ],
+    );
+  }
+}
+
+class _EmptyCard extends StatelessWidget {
+  final String message;
+  final IconData icon;
+
+  const _EmptyCard({
+    required this.message,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
           children: [
-            Icon(
-              statusIcon,
-              color: statusColor,
-              size: 20,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              ticket.status,
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
+            Icon(icon, color: Colors.grey, size: 28),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(color: Colors.grey),
               ),
             ),
           ],

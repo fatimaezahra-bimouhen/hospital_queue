@@ -22,6 +22,14 @@ class QueueService extends ChangeNotifier {
   DocumentReference<Map<String, dynamic>> get _counterDocument =>
       _firestore.collection('counters').doc('tickets');
 
+  DocumentReference<Map<String, dynamic>> _counterForDoctor(
+      String doctorId,
+      ) {
+    final safeDoctorId = Uri.encodeComponent(doctorId);
+
+    return _firestore.collection('counters').doc('doctor_$safeDoctorId');
+  }
+
   final List<Ticket> _tickets = [];
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
@@ -34,13 +42,17 @@ class QueueService extends ChangeNotifier {
 
   List<Ticket> get tickets => List.unmodifiable(_tickets);
 
+  String _extractFirstName(String fullName) {
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty ? '' : parts.first;
+  }
+
   // Load tickets from Firestore and synchronize them across devices.
   Future<void> loadTickets() async {
     final prefs = await SharedPreferences.getInstance();
 
     _myTicketId = prefs.getString(_myTicketIdKey);
 
-    // Remove old test data stored locally.
     await prefs.remove('myticket_tickets');
     await prefs.remove('myticket_next_number');
 
@@ -55,19 +67,42 @@ class QueueService extends ChangeNotifier {
               final data = doc.data();
               final createdAt = data['createdAt'];
 
+              final DateTime ticketDate;
+              if (createdAt is Timestamp) {
+                ticketDate = createdAt.toDate();
+              } else {
+                ticketDate =
+                    DateTime.tryParse(createdAt?.toString() ?? '') ??
+                        DateTime.now();
+              }
+
+              final rawStatus =
+                  data['status'] as String? ?? 'En attente';
+
+              final normalizedStatus =
+              rawStatus == 'TerminÃƒÂ©' ||
+                  rawStatus == 'TerminÃ©'
+                  ? 'Terminé'
+                  : rawStatus;
+
               return Ticket(
                 id: doc.id,
-                number: data['number'] as String,
-                service: data['service'] as String,
-                status: data['status'] as String,
-                createdAt: createdAt is Timestamp
-                    ? createdAt.toDate()
-                    : DateTime.parse(createdAt.toString()),
+                number: data['number'] as String? ?? '',
+                service: data['service'] as String? ?? '',
+                status: normalizedStatus,
+                createdAt: ticketDate,
+                doctorId: data['doctorId'] as String?,
+                doctorName: data['doctorName'] as String?,
+                appointmentId: data['appointmentId'] as String?,
+                patientName: data['patientName'] as String?,
+                publicPatientName:
+                data['publicPatientName'] as String?,
+                allowNameAnnouncement:
+                data['allowNameAnnouncement'] as bool? ?? false,
               );
             }),
           );
 
-        // Sort tickets by creation date.
         _tickets.sort(
               (a, b) => a.createdAt.compareTo(b.createdAt),
         );
@@ -93,22 +128,43 @@ class QueueService extends ChangeNotifier {
     }
   }
 
-  // Create a ticket with a unique sequential number using a transaction.
-  Future<Ticket> createTicket({required String service}) async {
+  // Create a ticket with a separate counter for each doctor.
+  Future<Ticket> createTicket({
+    required String service,
+    String? doctorId,
+    String? doctorName,
+    String? patientName,
+    String? publicPatientName,
+    bool allowNameAnnouncement = false,
+  }) async {
     final ticketDocument = _ticketsCollection.doc();
+
+    final counterReference =
+    doctorId != null && doctorId.isNotEmpty
+        ? _counterForDoctor(doctorId)
+        : _counterDocument;
+
+    final createdAt = DateTime.now();
 
     final ticketNumber = await _firestore.runTransaction<int>(
           (transaction) async {
-        final counterSnapshot = await transaction.get(_counterDocument);
+        final counterSnapshot = await transaction.get(counterReference);
 
         final currentNumber =
-            (counterSnapshot.data()?['lastNumber'] as num?)?.toInt() ?? 24;
+            (counterSnapshot.data()?['lastNumber'] as num?)?.toInt() ?? 0;
 
         final nextNumber = currentNumber + 1;
-        final createdAt = DateTime.now();
 
-        transaction.set(_counterDocument, {
+        final firstName = allowNameAnnouncement
+            ? (publicPatientName?.trim().isNotEmpty == true
+            ? publicPatientName!.trim()
+            : _extractFirstName(patientName ?? ''))
+            : null;
+
+        transaction.set(counterReference, {
           'lastNumber': nextNumber,
+          'doctorId': doctorId,
+          'doctorName': doctorName,
         });
 
         transaction.set(ticketDocument, {
@@ -116,18 +172,34 @@ class QueueService extends ChangeNotifier {
           'service': service,
           'status': 'En attente',
           'createdAt': Timestamp.fromDate(createdAt),
+          'doctorId': doctorId,
+          'doctorName': doctorName,
+          'patientName': patientName,
+          'publicPatientName': firstName,
+          'allowNameAnnouncement': allowNameAnnouncement,
         });
 
         return nextNumber;
       },
     );
 
+    final firstName = allowNameAnnouncement
+        ? (publicPatientName?.trim().isNotEmpty == true
+        ? publicPatientName!.trim()
+        : _extractFirstName(patientName ?? ''))
+        : null;
+
     final ticket = Ticket(
       id: ticketDocument.id,
       number: 'A${ticketNumber.toString().padLeft(3, '0')}',
       service: service,
       status: 'En attente',
-      createdAt: DateTime.now(),
+      createdAt: createdAt,
+      doctorId: doctorId,
+      doctorName: doctorName,
+      patientName: patientName,
+      publicPatientName: firstName,
+      allowNameAnnouncement: allowNameAnnouncement,
     );
 
     _myTicket = ticket;
@@ -140,22 +212,30 @@ class QueueService extends ChangeNotifier {
     return ticket;
   }
 
-  // Call the next patient for the selected service.
-  Future<void> callNext({String? service}) async {
-    final lockId = Uri.encodeComponent(service ?? 'all');
+  // Call the next patient for a doctor or a legacy service queue.
+  Future<void> callNext({
+    String? service,
+    String? doctorId,
+  }) async {
+    final lockId = doctorId != null
+        ? 'doctor_${Uri.encodeComponent(doctorId)}'
+        : Uri.encodeComponent(service ?? 'all');
 
-    final lockDocument = _firestore
-        .collection('queue_locks')
-        .doc(lockId);
+    final lockDocument =
+    _firestore.collection('queue_locks').doc(lockId);
 
-    Query<Map<String, dynamic>> waitingQuery = _ticketsCollection
-        .where('status', isEqualTo: 'En attente');
+    Query<Map<String, dynamic>> waitingQuery =
+    _ticketsCollection.where(
+      'status',
+      isEqualTo: 'En attente',
+    );
 
-    if (service != null) {
-      waitingQuery = waitingQuery.where(
-        'service',
-        isEqualTo: service,
-      );
+    if (doctorId != null) {
+      waitingQuery =
+          waitingQuery.where('doctorId', isEqualTo: doctorId);
+    } else if (service != null) {
+      waitingQuery =
+          waitingQuery.where('service', isEqualTo: service);
     }
 
     final waitingSnapshot = await waitingQuery.get();
@@ -192,26 +272,27 @@ class QueueService extends ChangeNotifier {
         return;
       }
 
-      final ticketSnapshot = await transaction.get(
-        nextTicket.reference,
-      );
+      final ticketSnapshot =
+      await transaction.get(nextTicket.reference);
 
       if (!ticketSnapshot.exists ||
           ticketSnapshot.data()?['status'] != 'En attente') {
         return;
       }
 
-      transaction.update(nextTicket.reference, {
-        'status': 'En cours',
-      });
+      transaction.update(
+        nextTicket.reference,
+        {'status': 'En cours'},
+      );
 
-      transaction.set(lockDocument, {
-        'currentTicketId': nextTicket.id,
-      });
+      transaction.set(
+        lockDocument,
+        {'currentTicketId': nextTicket.id},
+      );
     });
   }
 
-  // Finish a patient's consultation.
+  // Finish a patient's consultation and release the correct queue.
   Future<void> finishTicket(String id) async {
     final ticketDocument = _ticketsCollection.doc(id);
 
@@ -221,24 +302,28 @@ class QueueService extends ChangeNotifier {
       if (!ticketSnapshot.exists) return;
 
       final ticketData = ticketSnapshot.data()!;
-      final service = ticketData['service'] as String;
+      final doctorId = ticketData['doctorId'] as String?;
+      final service = ticketData['service'] as String? ?? '';
 
-      final lockId = Uri.encodeComponent(service);
+      final lockId = doctorId != null && doctorId.isNotEmpty
+          ? 'doctor_${Uri.encodeComponent(doctorId)}'
+          : Uri.encodeComponent(service);
 
-      final lockDocument = _firestore
-          .collection('queue_locks')
-          .doc(lockId);
+      final lockDocument =
+      _firestore.collection('queue_locks').doc(lockId);
 
       final lockSnapshot = await transaction.get(lockDocument);
 
-      transaction.update(ticketDocument, {
-        'status': 'Terminé',
-      });
+      transaction.update(
+        ticketDocument,
+        {'status': 'Terminé'},
+      );
 
       if (lockSnapshot.data()?['currentTicketId'] == id) {
-        transaction.set(lockDocument, {
-          'currentTicketId': null,
-        });
+        transaction.set(
+          lockDocument,
+          {'currentTicketId': null},
+        );
       }
     });
   }
@@ -255,5 +340,11 @@ class QueueService extends ChangeNotifier {
     );
 
     _myTicket = index == -1 ? null : _tickets[index];
+  }
+
+  @override
+  void dispose() {
+    _ticketsSubscription?.cancel();
+    super.dispose();
   }
 }

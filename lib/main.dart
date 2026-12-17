@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'firebase_options.dart';
@@ -8,12 +9,10 @@ import 'services/queue_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Load saved tickets before starting the app
   await QueueService.instance.loadTickets();
 
   runApp(const MyTicketApp());
@@ -27,6 +26,21 @@ class MyTicketApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'MyTicket',
+
+      locale: const Locale('ar'),
+
+      supportedLocales: const [
+        Locale('ar'),
+        Locale('fr'),
+        Locale('en'),
+      ],
+
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -48,6 +62,7 @@ class MyTicketApp extends StatelessWidget {
           ),
         ),
       ),
+
       home: const SplashScreen(),
     );
   }

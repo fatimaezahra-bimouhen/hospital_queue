@@ -1,7 +1,6 @@
 
 import 'package:flutter/material.dart';
 
-import 'screens/role_selection_page.dart';
 import 'screens/patient_page.dart';
 import 'screens/admin_page.dart';
 import 'screens/display_page.dart';
@@ -28,18 +27,10 @@ class _SplashScreenState extends State<SplashScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => RoleSelectionPage(
-          onPatientTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const PatientPage(),
-              ),
-            );
-          },
+        builder: (routeContext) => PatientPage(
           onAdminTap: () {
             Navigator.push(
-              context,
+              routeContext,
               MaterialPageRoute(
                 builder: (_) => const AdminPage(),
               ),
@@ -47,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen> {
           },
           onDisplayTap: () {
             Navigator.push(
-              context,
+              routeContext,
               MaterialPageRoute(
                 builder: (_) => const DisplayPage(),
               ),
@@ -142,4 +133,3 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 }
-
