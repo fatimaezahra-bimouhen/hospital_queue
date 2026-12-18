@@ -1,17 +1,135 @@
-# hospital_queue
 
-Virtual Hospital Queue App
+# 🏥 MyTicket – Virtual Hospital Queue Management System
 
-## Getting Started
+<p align="center">
+  <strong>A Smart and Simple Way to Manage Hospital Queues</strong>
+</p>
 
-This project is a starting point for a Flutter application.
+## 📌 About the Project
 
-A few resources to get you started if this is your first Flutter project:
+**MyTicket** is a mobile application developed with Flutter to simplify hospital queue management and improve the patient experience.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+The application allows patients to select a medical specialty, choose a doctor, and obtain a virtual queue ticket without having to wait in a crowded reception area.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+MyTicket aims to make the hospital visit more organized, accessible, and efficient.
+
+## ✨ Main Features
+
+### 👤 Patient Space
+- Browse available medical specialties.
+- View doctors and their information.
+- Select a doctor.
+- Book an appointment.
+- Obtain a virtual queue ticket.
+- Track ticket status.
+
+### 🛠️ Admin Space
+- Manage the hospital queue.
+- Monitor patient tickets.
+- Manage doctors and medical services.
+
+### 📺 Public Display
+- Display current queue information.
+- Show ticket numbers and queue progress.
+- Provide voice announcements.
+
+### 🌍 Accessibility
+- Arabic and French language support.
+- Text-to-speech guidance.
+- Voice input for patient names.
+- Simple and user-friendly interface.
+
+## 🧰 Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Flutter | Mobile application development |
+| Dart | Programming language |
+| Firebase | Backend services |
+| Cloud Firestore | Real-time database |
+| Flutter TTS | Voice announcements |
+| Speech To Text | Voice input |
+| Git & GitHub | Version control |
+
+## 🏗️ Project Structure
+
+```text
+hospital_queue/
+│
+├── android/
+├── ios/
+├── lib/
+│   ├── models/
+│   ├── screens/
+│   ├── services/
+│   └── main.dart
+│
+├── assets/
+├── test/
+├── pubspec.yaml
+└── README.md
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+Before running the project, make sure you have installed:
+
+- Flutter SDK
+- Dart SDK
+- Android Studio or Visual Studio Code
+- A connected Android device or emulator
+
+### Installation
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/fatimaezahra-bimouhen/hospital_queue.git
+```
+
+2. Navigate to the project directory:
+
+```bash
+cd hospital_queue
+```
+
+3. Install dependencies:
+
+```bash
+flutter pub get
+```
+
+4. Run the application:
+
+```bash
+flutter run
+```
+
+## 🎯 Project Objectives
+
+- Reduce waiting time and overcrowding in hospitals.
+- Improve queue organization.
+- Make appointment and ticket management easier.
+- Provide accessible guidance for patients.
+- Use technology to improve healthcare services.
+
+## 🔮 Future Improvements
+
+- Expand medical specialties and doctor information.
+- Improve notification and queue management features.
+- Enhance accessibility and multilingual support.
+- Adapt the application to the needs of different hospitals.
+
+## 👩‍💻 Developer
+
+**Fatima Ez-zahra Bimouhen**
+
+GitHub: [@fatimaezahra-bimouhen](https://github.com/fatimaezahra-bimouhen)
+
+---
+
+<p align="center">
+  Made with ❤️ using Flutter
+</p>
