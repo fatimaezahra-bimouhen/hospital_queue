@@ -122,14 +122,20 @@ flutter run
 - Enhance accessibility and multilingual support.
 - Adapt the application to the needs of different hospitals.
 
-## 👩‍💻 Developer
 
-**Fatima Ez-zahra Bimouhen**
+## 👩‍💻 Project Contributors
 
-GitHub: [@fatimaezahra-bimouhen](https://github.com/fatimaezahra-bimouhen)
+This project was developed collaboratively by:
+
+- **Fatima Ez-zahra Bimouhen**  
+  GitHub: [@fatimaezahra-bimouhen](https://github.com/fatimaezahra-bimouhen)
+
+- **Soukayna Adrissi**  
+  GitHub: [@adrissi658-tech](https://github.com/adrissi658-tech)
 
 ---
 
 <p align="center">
   Made with ❤️ using Flutter
 </p>
+
