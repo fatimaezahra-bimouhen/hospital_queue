@@ -76,7 +76,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
       VoiceService.instance.speak(
         isArabic
-            ? 'دخل الاسم ديالك باستعمال الكتابة أو الميكروفون.'
+            ? 'أدخل اسمك باستخدام الكتابة  أو الميكروفون.'
             : 'Saisissez votre nom complet à l’aide du clavier ou du microphone.',
         language: widget.language,
       );
@@ -128,45 +128,29 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
   Future<String?> _getRecognitionLocale() async {
     try {
       final locales = await _speech.locales();
+      final languagePrefix = isArabic ? 'ar' : 'fr';
 
-      if (isArabic) {
-        final arabicLocales = locales
-            .where(
-              (locale) => locale.localeId.toLowerCase().startsWith('ar'),
-        )
-            .toList();
-
-        for (final preferred in ['ar_MA', 'ar-MA', 'ar_SA', 'ar-SA']) {
-          for (final locale in arabicLocales) {
-            if (locale.localeId.toLowerCase() ==
-                preferred.toLowerCase()) {
-              return locale.localeId;
-            }
-          }
-        }
-
-        return arabicLocales.isNotEmpty
-            ? arabicLocales.first.localeId
-            : null;
-      }
-
-      final frenchLocales = locales
+      final matchingLocales = locales
           .where(
-            (locale) => locale.localeId.toLowerCase().startsWith('fr'),
+            (locale) =>
+            locale.localeId.toLowerCase().startsWith(languagePrefix),
       )
           .toList();
 
-      for (final preferred in ['fr_FR', 'fr-FR']) {
-        for (final locale in frenchLocales) {
-          if (locale.localeId.toLowerCase() ==
-              preferred.toLowerCase()) {
+      final preferredLocales = isArabic
+          ? ['ar_MA', 'ar-MA', 'ar_SA', 'ar-SA', 'ar_EG', 'ar-EG']
+          : ['fr_FR', 'fr-FR', 'fr_CA', 'fr-CA'];
+
+      for (final preferred in preferredLocales) {
+        for (final locale in matchingLocales) {
+          if (locale.localeId.toLowerCase() == preferred.toLowerCase()) {
             return locale.localeId;
           }
         }
       }
 
-      return frenchLocales.isNotEmpty
-          ? frenchLocales.first.localeId
+      return matchingLocales.isNotEmpty
+          ? matchingLocales.first.localeId
           : null;
     } catch (_) {
       return null;
@@ -219,7 +203,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
       await VoiceService.instance.speak(
         isArabic
-            ? 'قول الاسم الكامل ديالك بوضوح.'
+            ? 'يرجى نطق اسمك الكامل بوضوح.'
             : 'Prononcez clairement votre nom complet.',
         language: widget.language,
       );
@@ -228,34 +212,51 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
       final localeId = await _getRecognitionLocale();
 
+      if (localeId == null) {
+        if (!mounted) return;
+
+        setState(() {
+          _isListening = false;
+          _speechError = 'recognition_locale_unavailable';
+        });
+
+        _showMessage(
+          tr(
+            'التعرف على الكلام بالعربية غير متاح في هذا الهاتف. استعمل لوحة المفاتيح.',
+            'La reconnaissance vocale en français est indisponible sur ce téléphone. Utilisez le clavier.',
+          ),
+        );
+        return;
+      }
+
       setState(() {
         _isListening = true;
       });
 
       await _speech.listen(
         onResult: (result) {
-          if (!mounted) return;
+          if (!mounted || !result.finalResult) return;
 
           final recognizedText = result.recognizedWords.trim();
 
           if (recognizedText.isNotEmpty) {
-            patientNameController.value = TextEditingValue(
-              text: recognizedText,
-              selection: TextSelection.collapsed(
-                offset: recognizedText.length,
-              ),
-            );
+            setState(() {
+              patientNameController.value = TextEditingValue(
+                text: recognizedText,
+                selection: TextSelection.collapsed(
+                  offset: recognizedText.length,
+                ),
+              );
+            });
           }
 
-          if (result.finalResult) {
-            unawaited(_handleFinalSpeechResult());
-          }
+          unawaited(_handleFinalSpeechResult());
         },
         listenOptions: stt.SpeechListenOptions(
           localeId: localeId,
           listenFor: const Duration(seconds: 30),
           pauseFor: const Duration(seconds: 3),
-          partialResults: true,
+          partialResults: false,
           listenMode: stt.ListenMode.dictation,
         ),
       );
@@ -289,7 +290,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
     if (patientNameController.text.trim().isNotEmpty) {
       await VoiceService.instance.speak(
         isArabic
-            ? 'تأكد واش الاسم مكتوب صحيح قبل ما تكمل.'
+            ? 'يرجى التأكد من صحة الاسم قبل المتابعة.'
             : 'Vérifiez que votre nom est correctement écrit avant de continuer.',
         language: widget.language,
       );
@@ -756,7 +757,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
                     const SizedBox(width: 6),
                     Text(
                       tr(
-                        'كنسمع ليك... تكلم بوضوح.',
+                        'جارٍ الاستماع... يرجى التحدث بوضوح.',
                         'Écoute en cours... Parlez clairement.',
                       ),
                       style: const TextStyle(
@@ -769,7 +770,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
               else
                 Text(
                   tr(
-                    'تقدر تكتب الاسم أو تضغط على الميكروفون. راجع الاسم وصححو قبل المتابعة.',
+                    'يمكنك كتابة الاسم أو استخدام الميكروفون. يرجى مراجعة الاسم وتصحيحه قبل المتابعة.',
                     'Vous pouvez écrire votre nom ou utiliser le microphone. Vérifiez et corrigez le texte avant de continuer.',
                   ),
                   style: const TextStyle(
@@ -851,17 +852,6 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
               ),
               const SizedBox(height: 10),
               _buildTimeSlots(afternoonSlots),
-              const SizedBox(height: 12),
-              Text(
-                tr(
-                  'ملاحظة: أوقات الحجز الحالية تجريبية، ويجب ربطها بجدول عمل الطبيب الفعلي قبل استعمال التطبيق في المستشفى.',
-                  'Remarque : les horaires actuels sont provisoires et doivent être adaptés aux horaires réels du médecin avant l’utilisation à l’hôpital.',
-                ),
-                style: const TextStyle(
-                  color: Colors.deepOrange,
-                  fontSize: 12,
-                ),
-              ),
               const SizedBox(height: 26),
               SizedBox(
                 width: double.infinity,

@@ -1,4 +1,4 @@
-﻿
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -58,7 +58,7 @@ class _AdminPageState extends State<AdminPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Données de démonstration initialisées.'),
+          content: Text('Données de démonstration initialisées'),
         ),
       );
     } catch (e) {
@@ -72,7 +72,7 @@ class _AdminPageState extends State<AdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Directionality(textDirection: TextDirection.ltr, child: Scaffold(
       appBar: AppBar(
         title: const Text(
           'Espace Administration',
@@ -121,7 +121,7 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Gestion des spécialités, médecins et rendez-vous.',
+                    'Gestion des spécialités, médecins et rendez-vous',
                     style: TextStyle(color: Colors.white70),
                   ),
                 ],
@@ -162,7 +162,7 @@ class _AdminPageState extends State<AdminPage> {
               )
             else if (specialties.isEmpty)
               _EmptyCard(
-                message: 'Aucune spécialité disponible.',
+                message: 'Aucune spécialité disponible',
                 icon: Icons.medical_services_outlined,
               )
             else
@@ -218,7 +218,9 @@ class _AdminPageState extends State<AdminPage> {
           ],
         ),
       ),
+      ),
     );
+
   }
 }
 
@@ -401,7 +403,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
             ),
             const SizedBox(height: 5),
             const Text(
-              'Sélectionnez un médecin pour gérer ses rendez-vous.',
+              'Sélectionnez un médecin pour gérer ses rendez-vous',
               style: TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 18),
@@ -415,7 +417,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
               )
             else if (doctors.isEmpty)
               const _EmptyCard(
-                message: 'Aucun médecin dans cette spécialité.',
+                message: 'Aucun médecin dans cette spécialité',
                 icon: Icons.person_off_outlined,
               )
             else
@@ -632,7 +634,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
       await appointmentService.markAppointmentAbsent(appointment.id);
       await _loadAppointments();
 
-      _message('Patient marqué absent.');
+      _message('Patient marqué absent');
     } catch (e) {
       _message('Erreur : $e');
     } finally {
@@ -652,7 +654,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
         doctorId: widget.doctor.id,
       );
 
-      _message('Appel du prochain patient effectué.');
+      _message('Appel du prochain patient effectué');
     } catch (e) {
       _message('Erreur : $e');
     } finally {
@@ -667,7 +669,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
 
     try {
       await queueService.finishTicket(ticket.id);
-      _message('Consultation terminée.');
+      _message('Consultation terminée');
     } catch (e) {
       _message('Erreur : $e');
     } finally {
@@ -795,7 +797,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
 
             if (current.isEmpty)
               const _EmptyCard(
-                message: 'Aucun patient en consultation.',
+                message: 'Aucun patient en consultation',
                 icon: Icons.person_outline,
               )
             else
@@ -827,7 +829,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
                     : const Icon(Icons.campaign_outlined),
                 label: Text(
                   isCallingNext
-                      ? 'Appel en cours...'
+                      ? 'Appel en cours'
                       : 'Appeler le suivant',
                 ),
                 style: ElevatedButton.styleFrom(
@@ -853,7 +855,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
               const Center(child: CircularProgressIndicator())
             else if (appointments.isEmpty)
               const _EmptyCard(
-                message: 'Aucun rendez-vous prévu pour ce médecin.',
+                message: 'Aucun rendez-vous prévu pour ce médecin',
                 icon: Icons.calendar_today_outlined,
               )
             else
@@ -873,7 +875,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
 
             if (sortedTickets.isEmpty)
               const _EmptyCard(
-                message: 'Aucun ticket pour ce médecin.',
+                message: 'Aucun ticket pour ce médecin',
                 icon: Icons.confirmation_number_outlined,
               )
             else
@@ -1054,7 +1056,7 @@ class _TicketHistoryPageState extends State<TicketHistoryPage> {
                 setState(() => searchText = value);
               },
               decoration: InputDecoration(
-                hintText: 'Rechercher un ticket ou un patient...',
+                hintText: 'Rechercher un ticket ou un patient',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: searchText.isNotEmpty
                     ? IconButton(
@@ -1115,7 +1117,7 @@ class _TicketHistoryPageState extends State<TicketHistoryPage> {
           Expanded(
             child: tickets.isEmpty
                 ? const Center(
-                    child: Text('Aucun ticket trouvé.'),
+                    child: Text('Aucun ticket trouvé'),
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

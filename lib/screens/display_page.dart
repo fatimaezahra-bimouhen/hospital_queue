@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -23,32 +22,20 @@ class _DisplayPageState extends State<DisplayPage> {
 
   static const List<String> services = [
     'Tous les services',
-    'Consultation gÃ©nÃ©rale',
-    'PÃ©diatrie',
+    'Consultation générale',
+    'Pédiatrie',
     'Cardiologie',
-    'Ophtalmologie',
     'Dermatologie',
-    'ORL',
-    'GynÃ©cologie',
-    'Dentisterie',
-    'Analyses mÃ©dicales',
   ];
 
   static const Map<String, String> arabicServices = {
-    'Tous les services': 'Ø¬Ù…ÙŠØ¹ Ø§Ù„Ø®Ø¯Ù…Ø§Øª',
-    'Consultation gÃ©nÃ©rale': 'Ø§Ù„Ø·Ø¨ Ø§Ù„Ø¹Ø§Ù…',
-    'PÃ©diatrie': 'Ø·Ø¨ Ø§Ù„Ø£Ø·ÙØ§Ù„',
-    'Cardiologie': 'Ø·Ø¨ Ø§Ù„Ù‚Ù„Ø¨',
-    'Ophtalmologie': 'Ø·Ø¨ Ø§Ù„Ø¹ÙŠÙˆÙ†',
-    'Dermatologie': 'Ø·Ø¨ Ø§Ù„Ø¬Ù„Ø¯',
-    'ORL': 'Ø§Ù„Ø£Ù†Ù ÙˆØ§Ù„Ø£Ø°Ù† ÙˆØ§Ù„Ø­Ù†Ø¬Ø±Ø©',
-    'GynÃ©cologie': 'Ø·Ø¨ Ø§Ù„Ù†Ø³Ø§Ø¡',
-    'Dentisterie': 'Ø·Ø¨ Ø§Ù„Ø£Ø³Ù†Ø§Ù†',
-    'Analyses mÃ©dicales': 'Ø§Ù„ØªØ­Ø§Ù„ÙŠÙ„ Ø§Ù„Ø·Ø¨ÙŠØ©',
+    'Consultation générale': 'الطب العام',
+    'Pédiatrie': 'طب الأطفال',
+    'Cardiologie': 'طب القلب',
+    'Dermatologie': 'طب الجلد',
   };
 
   String selectedService = 'Tous les services';
-  String selectedLanguage = 'fr';
 
   List<Doctor> doctors = [];
 
@@ -58,12 +45,6 @@ class _DisplayPageState extends State<DisplayPage> {
   final Set<String> queuedAnnouncementIds = {};
 
   bool isAnnouncing = false;
-
-  bool get isArabic => selectedLanguage == 'ar';
-
-  String tr(String french, String arabic) {
-    return isArabic ? arabic : french;
-  }
 
   String get formattedUpdateTime {
     final now = DateTime.now();
@@ -112,30 +93,18 @@ class _DisplayPageState extends State<DisplayPage> {
       await flutterTts.setPitch(1.0);
       await flutterTts.setVolume(1.0);
       await flutterTts.awaitSpeakCompletion(true);
-      await _setTtsLanguage();
+      await flutterTts.setLanguage('fr-FR');
     } catch (e) {
       debugPrint('TTS configuration error: $e');
     }
   }
 
-  Future<void> _setTtsLanguage() async {
+  Future<void> _setTtsLanguage(String language) async {
     try {
-      await flutterTts.setLanguage(
-        isArabic ? 'ar-SA' : 'fr-FR',
-      );
+      await flutterTts.setLanguage(language);
     } catch (e) {
       debugPrint('TTS language error: $e');
     }
-  }
-
-  Future<void> _changeLanguage(String language) async {
-    if (selectedLanguage == language) return;
-
-    setState(() {
-      selectedLanguage = language;
-    });
-
-    await _setTtsLanguage();
   }
 
   Doctor? _doctorForTicket(Ticket ticket) {
@@ -168,9 +137,12 @@ class _DisplayPageState extends State<DisplayPage> {
     return _roomNumberForDoctor(_doctorForTicket(ticket));
   }
 
-  String _ticketNumberForSpeech(String number) {
+  String _ticketNumberForSpeech(
+      String number, {
+        required bool arabic,
+      }) {
     const frenchDigits = {
-      '0': 'zÃ©ro',
+      '0': 'zéro',
       '1': 'un',
       '2': 'deux',
       '3': 'trois',
@@ -183,67 +155,108 @@ class _DisplayPageState extends State<DisplayPage> {
     };
 
     const arabicDigits = {
-      '0': 'ØµÙØ±',
-      '1': 'ÙˆØ§Ø­Ø¯',
-      '2': 'Ø§Ø«Ù†Ø§Ù†',
-      '3': 'Ø«Ù„Ø§Ø«Ø©',
-      '4': 'Ø£Ø±Ø¨Ø¹Ø©',
-      '5': 'Ø®Ù…Ø³Ø©',
-      '6': 'Ø³ØªØ©',
-      '7': 'Ø³Ø¨Ø¹Ø©',
-      '8': 'Ø«Ù…Ø§Ù†ÙŠØ©',
-      '9': 'ØªØ³Ø¹Ø©',
+      '0': 'صفر',
+      '1': 'واحد',
+      '2': 'اثنان',
+      '3': 'ثلاثة',
+      '4': 'أربعة',
+      '5': 'خمسة',
+      '6': 'ستة',
+      '7': 'سبعة',
+      '8': 'ثمانية',
+      '9': 'تسعة',
     };
 
-    final digits = isArabic ? arabicDigits : frenchDigits;
+    final digits = arabic ? arabicDigits : frenchDigits;
 
     return number.split('').map((character) {
       return digits[character] ?? character;
     }).join(', ');
   }
 
-  String _buildAnnouncement(Ticket ticket) {
-    final spokenNumber =
-    _ticketNumberForSpeech(ticket.number);
+  String _buildFrenchAnnouncement(Ticket ticket) {
+    final spokenNumber = _ticketNumberForSpeech(
+      ticket.number,
+      arabic: false,
+    );
 
     final firstName = ticket.allowNameAnnouncement
         ? (ticket.publicPatientName ?? '').trim()
         : '';
 
-    final doctor = _doctorForTicket(ticket);
-    final doctorName =
-        doctor?.fullName ?? ticket.doctorName ?? '';
-    final roomNumber = _roomNumberForTicket(ticket);
-
-    if (isArabic) {
-      final patient = firstName.isNotEmpty
-          ? '$firstNameØŒ '
-          : '';
-
-      if (doctorName.isEmpty) {
-        return '$patientØ±Ù‚Ù… Ø§Ù„ØªØ°ÙƒØ±Ø© $spokenNumber. '
-            'Ø§Ù„Ù…Ø±Ø¬Ùˆ Ø§Ù„ØªÙˆØ¬Ù‡ Ø¥Ù„Ù‰ Ù…ØµÙ„Ø­Ø© '
-            '${ticket.service}.';
-      }
-
-      return '$patientØ±Ù‚Ù… Ø§Ù„ØªØ°ÙƒØ±Ø© $spokenNumber. '
-          'Ø§Ù„Ù…Ø±Ø¬Ùˆ Ø§Ù„ØªÙˆØ¬Ù‡ Ø¥Ù„Ù‰ Ø§Ù„Ø·Ø¨ÙŠØ¨ $doctorNameØŒ '
-          'Ø§Ù„Ù‚Ø§Ø¹Ø© Ø±Ù‚Ù… $roomNumber.';
-    }
-
     final patient = firstName.isNotEmpty
         ? '$firstName, '
         : '';
 
+    final doctor = _doctorForTicket(ticket);
+    final doctorName =
+        doctor?.fullName ?? ticket.doctorName ?? '';
+
+    final roomNumber = _roomNumberForTicket(ticket);
+
     if (doctorName.isEmpty) {
-      return '${patient}ticket $spokenNumber. '
-          'Veuillez vous prÃ©senter au service '
+      return '$patient ticket $spokenNumber. '
+          'Veuillez vous présenter au service '
           '${ticket.service}.';
     }
 
-    return '${patient}ticket $spokenNumber. '
-        'Veuillez vous prÃ©senter chez le docteur '
+    return '$patient ticket $spokenNumber. '
+        'Veuillez vous présenter chez le docteur '
         '$doctorName, salle $roomNumber.';
+  }
+
+  String _buildArabicAnnouncement(Ticket ticket) {
+    final spokenNumber = _ticketNumberForSpeech(
+      ticket.number,
+      arabic: true,
+    );
+
+    final firstName = ticket.allowNameAnnouncement
+        ? (ticket.publicPatientName ?? '').trim()
+        : '';
+
+    final patient = firstName.isNotEmpty
+        ? '$firstName، '
+        : '';
+
+    final doctor = _doctorForTicket(ticket);
+    final doctorName =
+        doctor?.fullName ?? ticket.doctorName ?? '';
+
+    final roomNumber = _roomNumberForTicket(ticket);
+
+    if (doctorName.isEmpty) {
+      final serviceName =
+          arabicServices[ticket.service] ?? ticket.service;
+
+      return '$patient التذكرة $spokenNumber. '
+          'يُرجى التوجه إلى قسم $serviceName.';
+    }
+
+    return '$patient التذكرة $spokenNumber. '
+        'يُرجى التوجه إلى الطبيب $doctorName، '
+        'في القاعة رقم $roomNumber.';
+  }
+
+  Future<void> _speakBilingualAnnouncement(
+      Ticket ticket,
+      ) async {
+    final frenchMessage = _buildFrenchAnnouncement(ticket);
+    final arabicMessage = _buildArabicAnnouncement(ticket);
+
+    await _setTtsLanguage('fr-FR');
+    await flutterTts.speak(frenchMessage);
+
+    if (!mounted) return;
+
+    await Future.delayed(
+      const Duration(milliseconds: 400),
+    );
+
+    await _setTtsLanguage('ar-SA');
+    await flutterTts.speak(arabicMessage);
+
+    await _setTtsLanguage('fr-FR');
   }
 
   void _addAnnouncements(List<Ticket> tickets) {
@@ -271,8 +284,6 @@ class _DisplayPageState extends State<DisplayPage> {
         final ticket = pendingAnnouncements.removeAt(0);
 
         try {
-          await _setTtsLanguage();
-
           await SystemSound.play(SystemSoundType.alert);
 
           await Future.delayed(
@@ -281,11 +292,9 @@ class _DisplayPageState extends State<DisplayPage> {
 
           if (!mounted) break;
 
-          await flutterTts.speak(
-            _buildAnnouncement(ticket),
-          );
+          await _speakBilingualAnnouncement(ticket);
         } catch (e) {
-          debugPrint('Announcement error: $e');
+          debugPrint("Erreurs d’annonce: $e");
         }
       }
     } finally {
@@ -319,19 +328,12 @@ class _DisplayPageState extends State<DisplayPage> {
 
     if (newCalls.isEmpty) return;
 
-    final ticketNumbers = newCalls
-        .map((ticket) => ticket.number)
-        .join(', ');
-
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            tr(
-              'New call(s): $ticketNumbers. Please come forward!',
-              'Ù†Ø¯Ø§Ø¡ Ø¬Ø¯ÙŠØ¯: $ticketNumbers. Ø§Ù„Ù…Ø±Ø¬Ùˆ Ø§Ù„ØªÙˆØ¬Ù‡ Ø¥Ù„Ù‰ Ù…ÙƒØ§Ù† Ø§Ù„Ø§Ø³ØªØ´Ø§Ø±Ø©!',
-            ),
+            'Nouvel appel : ... Veuillez vous présenter !',
           ),
           backgroundColor: const Color(0xFF2563EB),
           duration: const Duration(seconds: 5),
@@ -372,139 +374,95 @@ class _DisplayPageState extends State<DisplayPage> {
         .toList();
   }
 
+  bool _isFinishedStatus(String status) {
+    return status == 'Terminé';
+  }
+
   List<Ticket> get finishedTickets {
     return filteredTickets
-        .where((ticket) => ticket.status == 'TerminÃ©')
+        .where((ticket) => _isFinishedStatus(ticket.status))
         .toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: queueService,
-      builder: (context, child) {
-        return Directionality(
-          textDirection:
-          isArabic ? TextDirection.rtl : TextDirection.ltr,
-          child: Scaffold(
-            backgroundColor: const Color(0xFFF1F5F9),
-            appBar: AppBar(
-              title: Text(
-                tr('MyTicket - Display board', 'MyTicket - Ø´Ø§Ø´Ø© Ø§Ù„Ù†Ø¯Ø§Ø¡'),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+    return Directionality(
+        textDirection: TextDirection.ltr,
+        child: AnimatedBuilder(
+          animation: queueService,
+          builder: (context, child) {
+            return Scaffold(
+          backgroundColor: const Color(0xFFF1F5F9),
+          appBar: AppBar(
+            title: const Text(
+              "MyTicket - Écran d'affichage ",
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
               ),
-              backgroundColor: Colors.white,
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                  ),
-                  child: Center(
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'fr',
-                          label: Text('FR'),
-                        ),
-                        ButtonSegment(
-                          value: 'ar',
-                          label: Text('AR'),
-                        ),
-                      ],
-                      selected: {selectedLanguage},
-                      onSelectionChanged: (selection) {
-                        _changeLanguage(selection.first);
-                      },
-                      showSelectedIcon: false,
-                    ),
-                  ),
-                ),
-              ],
             ),
-            body: SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(),
-                    const SizedBox(height: 20),
+            backgroundColor: Colors.white,
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(),
+                  const SizedBox(height: 20),
 
-                    _buildServiceSelector(),
-                    const SizedBox(height: 24),
+                  _buildServiceSelector(),
+                  const SizedBox(height: 24),
 
-                    _buildSectionTitle(
-                      tr('Current calls', 'Ø§Ù„Ù†Ø¯Ø§Ø¡Ø§Øª Ø§Ù„Ø­Ø§Ù„ÙŠØ©'),
-                      Icons.campaign,
-                      const Color(0xFF2563EB),
-                    ),
-                    const SizedBox(height: 12),
+                  _buildSectionTitle(
+                    ' Appels en cours',
+                    Icons.campaign,
+                    const Color(0xFF2563EB),
+                  ),
+                  const SizedBox(height: 12),
 
-                    if (currentTickets.isEmpty)
-                      _buildEmptyCard(
-                        tr(
-                          'No current calls',
-                          'Ù„Ø§ ØªÙˆØ¬Ø¯ Ù†Ø¯Ø§Ø¡Ø§Øª Ø­Ø§Ù„ÙŠØ§Ù‹',
-                        ),
-                      )
-                    else
-                      _buildCurrentCallsGrid(),
+                  if (currentTickets.isEmpty)
+                    _buildEmptyCard('Aucun appel en cours')
+                  else
+                    _buildCurrentCallsGrid(),
 
-                    const SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-                    _buildSectionTitle(
-                      tr(
-                        'Waiting patients',
-                        'Ø§Ù„Ù…Ø±Ø¶Ù‰ ÙÙŠ Ø§Ù„Ø§Ù†ØªØ¸Ø§Ø±',
-                      ),
-                      Icons.people_alt_outlined,
-                      const Color(0xFFF59E0B),
-                    ),
-                    const SizedBox(height: 12),
+                  _buildSectionTitle(
+                    'Patients en attente',
+                    Icons.people_alt_outlined,
+                    const Color(0xFFF59E0B),
+                  ),
+                  const SizedBox(height: 12),
 
-                    if (waitingTickets.isEmpty)
-                      _buildEmptyCard(
-                        tr(
-                          'No patient waiting',
-                          'Ù„Ø§ ÙŠÙˆØ¬Ø¯ Ù…Ø±Ø¶Ù‰ ÙÙŠ Ø§Ù„Ø§Ù†ØªØ¸Ø§Ø±',
-                        ),
-                      )
-                    else
-                      ...waitingTickets.map(_buildWaitingCard),
+                  if (waitingTickets.isEmpty)
+                    _buildEmptyCard('Aucun patient en attente')
+                  else
+                    ...waitingTickets.map(_buildWaitingCard),
 
-                    const SizedBox(height: 24),
+                  const SizedBox(height: 24),
 
-                    _buildSectionTitle(
-                      tr(
-                        'Completed consultations',
-                        'Ø§Ù„Ø§Ø³ØªØ´Ø§Ø±Ø§Øª Ø§Ù„Ù…Ù†ØªÙ‡ÙŠØ©',
-                      ),
-                      Icons.check_circle_outline,
-                      const Color(0xFF16A34A),
-                    ),
-                    const SizedBox(height: 12),
+                  _buildSectionTitle(
+                    'Consultations terminées',
+                    Icons.check_circle_outline,
+                    const Color(0xFF16A34A),
+                  ),
+                  const SizedBox(height: 12),
 
-                    if (finishedTickets.isEmpty)
-                      _buildEmptyCard(
-                        tr(
-                          'No completed consultation',
-                          'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø§Ø³ØªØ´Ø§Ø±Ø§Øª Ù…Ù†ØªÙ‡ÙŠØ©',
-                        ),
-                      )
-                    else
-                      ...finishedTickets.reversed
-                          .map(_buildFinishedCard),
-                  ],
-                ),
+                  if (finishedTickets.isEmpty)
+                    _buildEmptyCard('Aucune consultation terminée')
+                  else
+                    ...finishedTickets.reversed
+                        .map(_buildFinishedCard),
+                ],
               ),
             ),
           ),
         );
       },
+        ),
     );
-  }
+   }
 
   Widget _buildCurrentCallsGrid() {
     return LayoutBuilder(
@@ -557,12 +515,9 @@ class _DisplayPageState extends State<DisplayPage> {
           ),
           const SizedBox(height: 12),
 
-          Text(
-            tr(
-              'MyTicket - Display board',
-              'MyTicket - Ù„ÙˆØ­Ø© Ø¹Ø±Ø¶ Ø§Ù„ØªØ°Ø§ÙƒØ±',
-            ),
-            style: const TextStyle(
+          const Text(
+            "MyTicket - Écran d'affichage ",
+            style: TextStyle(
               color: Colors.white,
               fontSize: 24,
               fontWeight: FontWeight.bold,
@@ -571,12 +526,9 @@ class _DisplayPageState extends State<DisplayPage> {
 
           const SizedBox(height: 6),
 
-          Text(
-            tr(
-              'Follow your turn in real time',
-              'ØªØ§Ø¨Ø¹ Ø¯ÙˆØ±Ùƒ ÙÙŠ Ø§Ù„ÙˆÙ‚Øª Ø§Ù„Ø­Ù‚ÙŠÙ‚ÙŠ',
-            ),
-            style: const TextStyle(
+          const Text(
+            'Suivez votre tour en temps réel',
+            style: TextStyle(
               color: Colors.white70,
               fontSize: 16,
             ),
@@ -589,15 +541,15 @@ class _DisplayPageState extends State<DisplayPage> {
             runSpacing: 12,
             children: [
               _buildHeaderCount(
-                tr('Waiting', 'Ø§Ù†ØªØ¸Ø§Ø±'),
+                'En attente',
                 waitingTickets.length,
               ),
               _buildHeaderCount(
-                tr('In progress', 'Ù‚ÙŠØ¯ Ø§Ù„Ø§Ø³ØªØ´Ø§Ø±Ø©'),
+                'En cours',
                 currentTickets.length,
               ),
               _buildHeaderCount(
-                tr('Finished', 'Ù…Ù†ØªÙ‡ÙŠØ©'),
+                'Terminé',
                 finishedTickets.length,
               ),
             ],
@@ -614,10 +566,7 @@ class _DisplayPageState extends State<DisplayPage> {
               ),
               const SizedBox(width: 6),
               Text(
-                tr(
-                  'Last update: $formattedUpdateTime',
-                  'Ø¢Ø®Ø± ØªØ­Ø¯ÙŠØ«: $formattedUpdateTime',
-                ),
+                'Dernière mise à jour : $formattedUpdateTime',
                 style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 13,
@@ -660,24 +609,17 @@ class _DisplayPageState extends State<DisplayPage> {
         child: DropdownButtonFormField<String>(
           initialValue: selectedService,
           isExpanded: true,
-          decoration: InputDecoration(
-            labelText: tr(
-              'Filter by service',
-              'ØªØµÙÙŠØ© Ø­Ø³Ø¨ Ø§Ù„Ø®Ø¯Ù…Ø©',
-            ),
-            prefixIcon: const Icon(
+          decoration: const InputDecoration(
+            labelText: 'Filtrer par spécialité',
+            prefixIcon: Icon(
               Icons.medical_services_outlined,
             ),
-            border: const OutlineInputBorder(),
+            border: OutlineInputBorder(),
           ),
           items: services.map((service) {
             return DropdownMenuItem(
               value: service,
-              child: Text(
-                isArabic
-                    ? (arabicServices[service] ?? service)
-                    : service,
-              ),
+              child: Text(service),
             );
           }).toList(),
           onChanged: (value) {
@@ -725,10 +667,6 @@ class _DisplayPageState extends State<DisplayPage> {
         doctor?.fullName ?? ticket.doctorName ?? '';
     final roomNumber = _roomNumberForTicket(ticket);
 
-    final serviceName = isArabic
-        ? (arabicServices[ticket.service] ?? ticket.service)
-        : ticket.service;
-
     return Card(
       elevation: 3,
       child: Container(
@@ -744,13 +682,10 @@ class _DisplayPageState extends State<DisplayPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              tr(
-                'PLEASE COME FORWARD',
-                'Ø§Ù„Ù…Ø±Ø¬Ùˆ Ø§Ù„ØªÙˆØ¬Ù‡ Ø§Ù„Ø¢Ù†',
-              ),
+            const Text(
+              'VEUILLEZ VOUS PRÉSENTER',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 color: Color(0xFF2563EB),
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
@@ -787,7 +722,7 @@ class _DisplayPageState extends State<DisplayPage> {
             const SizedBox(height: 8),
 
             Text(
-              serviceName,
+              ticket.service,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 17,
@@ -798,7 +733,7 @@ class _DisplayPageState extends State<DisplayPage> {
             if (doctorName.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                '${tr('Doctor', 'Ø§Ù„Ø·Ø¨ÙŠØ¨')}: $doctorName',
+                'Médecin : $doctorName',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 17,
@@ -810,10 +745,7 @@ class _DisplayPageState extends State<DisplayPage> {
             const SizedBox(height: 6),
 
             Text(
-              tr(
-                'Room $roomNumber',
-                'Ø§Ù„Ù‚Ø§Ø¹Ø© Ø±Ù‚Ù… $roomNumber',
-              ),
+              'Salle $roomNumber',
               style: const TextStyle(
                 fontSize: 18,
                 color: Color(0xFF2563EB),
@@ -824,9 +756,7 @@ class _DisplayPageState extends State<DisplayPage> {
             const SizedBox(height: 10),
 
             Chip(
-              label: Text(
-                tr('In progress', 'Ù‚ÙŠØ¯ Ø§Ù„Ø§Ø³ØªØ´Ø§Ø±Ø©'),
-              ),
+              label: const Text('En cours'),
               avatar: const Icon(
                 Icons.volume_up,
                 color: Colors.white,
@@ -859,17 +789,12 @@ class _DisplayPageState extends State<DisplayPage> {
           ),
         ),
         title: Text(
-          isArabic
-              ? (arabicServices[ticket.service] ??
-              ticket.service)
-              : ticket.service,
+          ticket.service,
           style: const TextStyle(
             fontWeight: FontWeight.w600,
           ),
         ),
-        subtitle: Text(
-          tr('Waiting', 'ÙÙŠ Ø§Ù„Ø§Ù†ØªØ¸Ø§Ø±'),
-        ),
+        subtitle: const Text('En attente'),
         trailing: const Icon(
           Icons.access_time,
           color: Color(0xFFF59E0B),
@@ -894,15 +819,10 @@ class _DisplayPageState extends State<DisplayPage> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        subtitle: Text(
-          isArabic
-              ? (arabicServices[ticket.service] ??
-              ticket.service)
-              : ticket.service,
-        ),
-        trailing: Text(
-          tr('Finished', 'Ù…Ù†ØªÙ‡ÙŠØ©'),
-          style: const TextStyle(
+        subtitle: Text(ticket.service),
+        trailing: const Text(
+          'Terminé',
+          style: TextStyle(
             color: Color(0xFF16A34A),
             fontWeight: FontWeight.w600,
           ),

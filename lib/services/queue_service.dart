@@ -80,8 +80,7 @@ class QueueService extends ChangeNotifier {
                   data['status'] as String? ?? 'En attente';
 
               final normalizedStatus =
-              rawStatus == 'TerminÃƒÂ©' ||
-                  rawStatus == 'TerminÃ©'
+              (rawStatus == 'TerminÃ©' || rawStatus == 'TerminÃƒÂ©')
                   ? 'Terminé'
                   : rawStatus;
 

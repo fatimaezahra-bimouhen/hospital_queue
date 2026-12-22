@@ -12,19 +12,23 @@ class VoiceService {
   String _currentLanguage = '';
 
   Future<void> initialize({String language = 'ar'}) async {
-    final selectedLanguage = language == 'fr' ? 'fr-FR' : 'ar-MA';
+    final selectedLanguage = language == 'fr' ? 'fr-FR' : 'ar-SA';
 
     if (_initialized && _currentLanguage == selectedLanguage) return;
 
     try {
-      final available = await _tts.isLanguageAvailable(selectedLanguage);
+      var available = await _tts.isLanguageAvailable(selectedLanguage);
 
-      if (available == true) {
-        await _tts.setLanguage(selectedLanguage);
-      } else if (language == 'fr') {
-        await _tts.setLanguage('fr-FR');
+      if (available != true && language != 'fr') {
+        final fallbackAvailable = await _tts.isLanguageAvailable('ar');
+
+        if (fallbackAvailable == true) {
+          await _tts.setLanguage('ar');
+        } else {
+          await _tts.setLanguage('ar-SA');
+        }
       } else {
-        await _tts.setLanguage('ar-SA');
+        await _tts.setLanguage(selectedLanguage);
       }
     } catch (_) {
       await _tts.setLanguage(language == 'fr' ? 'fr-FR' : 'ar-SA');

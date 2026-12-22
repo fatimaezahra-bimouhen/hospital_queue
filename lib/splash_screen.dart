@@ -101,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 35),
                 child: Text(
-                  'Une gestion simple et rapide de votre attente.',
+                  'Une gestion simple et rapide de votre attente',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 14,
@@ -120,7 +120,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               const SizedBox(height: 15),
               const Text(
-                'Chargement...',
+                '....Chargement',
                 style: TextStyle(
                   fontSize: 13,
                   color: Color(0xFF64748B),

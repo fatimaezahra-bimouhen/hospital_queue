@@ -115,24 +115,6 @@ class _PatientPageState extends State<PatientPage> {
         return 'الأمراض الجلدية';
       case 'consultation_generale':
         return 'الطب العام';
-      case 'ophtalmologie':
-        return 'طب العيون';
-      case 'orl':
-        return 'الأنف والأذن والحنجرة';
-      case 'gynecologie':
-        return 'طب النساء';
-      case 'dentisterie':
-        return 'طب الأسنان';
-      case 'neurologie':
-        return 'طب الأعصاب';
-      case 'orthopedie':
-        return 'طب العظام';
-      case 'pneumologie':
-        return 'أمراض الجهاز التنفسي';
-      case 'gastro_enterologie':
-        return 'أمراض الجهاز الهضمي';
-      case 'urologie':
-        return 'طب المسالك البولية';
       default:
         return specialty.name;
     }
@@ -148,24 +130,6 @@ class _PatientPageState extends State<PatientPage> {
         return Icons.face_retouching_natural;
       case 'consultation_generale':
         return Icons.medical_services_rounded;
-      case 'ophtalmologie':
-        return Icons.visibility_rounded;
-      case 'orl':
-        return Icons.hearing_rounded;
-      case 'gynecologie':
-        return Icons.pregnant_woman_rounded;
-      case 'dentisterie':
-        return Icons.medication_rounded;
-      case 'neurologie':
-        return Icons.psychology_rounded;
-      case 'orthopedie':
-        return Icons.accessibility_new_rounded;
-      case 'pneumologie':
-        return Icons.air_rounded;
-      case 'gastro_enterologie':
-        return Icons.restaurant_rounded;
-      case 'urologie':
-        return Icons.health_and_safety_rounded;
       default:
         return Icons.local_hospital_rounded;
     }
@@ -174,7 +138,7 @@ class _PatientPageState extends State<PatientPage> {
   Future<void> _speakInstructions() async {
     try {
       final message = isArabic
-          ? 'اختار التخصص الطبي اللي بغيتي.'
+          ? 'اختر التخصص الطبي الذي تريده.'
           : 'Choisissez la spécialité médicale que vous souhaitez.';
 
       await VoiceService.instance.speak(
@@ -394,7 +358,7 @@ class _PatientPageState extends State<PatientPage> {
         const SizedBox(height: 5),
         Text(
           tr(
-            'اختار التخصص الطبي اللي بغيتي',
+            'اختر التخصص الطبي الذي تريده.',
             'Choisissez votre spécialité',
           ),
           textAlign: TextAlign.center,
@@ -520,89 +484,7 @@ class _PatientPageState extends State<PatientPage> {
     );
   }
 
-  Widget _buildBookingBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 17,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFDCE8FA)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.calendar_month_rounded,
-            color: Color(0xFF1765D8),
-            size: 42,
-          ),
-          const SizedBox(width: 13),
-          Container(
-            width: 2,
-            height: 48,
-            color: const Color(0xFF2563EB),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr(
-                    'احجز موعدك بسهولة',
-                    'Prenez rendez-vous facilement',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF102B69),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  tr(
-                    'سريع • بسيط • آمن',
-                    'Rapide • Simple • Sécurisé',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF526A9D),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(
-            Icons.arrow_forward_rounded,
-            color: Colors.white,
-            size: 22,
-          ),
-          Container(
-            width: 38,
-            height: 38,
-            decoration: const BoxDecoration(
-              color: Color(0xFF1765D8),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.chevron_right_rounded,
-              color: Colors.white,
-              size: 27,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+
 
   Widget _buildTicketCard(Ticket ticket) {
     final isWaiting = ticket.status == 'En attente';
@@ -627,7 +509,7 @@ class _PatientPageState extends State<PatientPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              tr('آخر تذكرة خاصة بك', 'Your latest ticket'),
+              tr('آخر تذكرة خاصة بك', 'Votre dernier ticket'),
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
@@ -645,7 +527,7 @@ class _PatientPageState extends State<PatientPage> {
             ),
             const Divider(height: 26),
             Text(
-              '${tr('التخصص', 'Specialty')}: ${ticket.service}',
+              '${tr('التخصص', 'Spécialté')}: ${ticket.service}',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),
@@ -653,7 +535,7 @@ class _PatientPageState extends State<PatientPage> {
                 ticket.doctorName!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                '${tr('الطبيب', 'Doctor')}: ${ticket.doctorName}',
+                '${tr('الطبيب', 'Docteur')}: ${ticket.doctorName}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16),
               ),
@@ -672,7 +554,7 @@ class _PatientPageState extends State<PatientPage> {
               Text(
                 tr(
                   'عدد الأشخاص الذين يسبقونك في طابور الطبيب',
-                  'Number of patients ahead of you',
+                  'Nombre de patients devant vous',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16),
@@ -690,7 +572,7 @@ class _PatientPageState extends State<PatientPage> {
               Text(
                 tr(
                   'هذا العدد يتغير حسب تقدم الطابور.',
-                  'This number changes as the queue progresses.',
+                  'Ce nombre évolue selon l’avancement de la file d’attente.',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.black54),
@@ -700,7 +582,7 @@ class _PatientPageState extends State<PatientPage> {
               Text(
                 tr(
                   'جاء دورك! توجه إلى مكان الفحص.',
-                  'It is your turn! Please go to the examination room.',
+                  'C’est votre tour ! Veuillez vous rendre à la salle d’examen.',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -714,7 +596,7 @@ class _PatientPageState extends State<PatientPage> {
               Text(
                 tr(
                   'انتهى الفحص الخاص بك.',
-                  'Your examination is finished.',
+                  'Votre consultation est terminée.'
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -733,12 +615,11 @@ class _PatientPageState extends State<PatientPage> {
   String _ticketStatus(String status) {
     switch (status) {
       case 'En attente':
-        return tr('في الانتظار', 'Waiting');
+        return tr('في الانتظار', 'En attente');
       case 'En cours':
-        return tr('دورك الآن', 'Your turn');
+        return tr('دورك الآن', 'En cours');
       case 'Terminé':
-      case 'TerminÃ©':
-        return tr('انتهى الفحص', 'Finished');
+        return tr('انتهى الفحص', 'Terminé');
       default:
         return status;
     }
@@ -830,7 +711,7 @@ class _PatientPageState extends State<PatientPage> {
                               Text(
                                 tr(
                                   'تعذر تحميل التخصصات.',
-                                  'Unable to load specialties.',
+                                  'Impossible de charger les spécialités.',
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -838,7 +719,7 @@ class _PatientPageState extends State<PatientPage> {
                               ElevatedButton.icon(
                                 onPressed: _reloadSpecialties,
                                 icon: const Icon(Icons.refresh),
-                                label: Text(tr('إعادة المحاولة', 'Retry')),
+                                label: Text(tr('إعادة المحاولة', 'Réessayer')),
                               ),
                             ],
                           ),
@@ -849,8 +730,6 @@ class _PatientPageState extends State<PatientPage> {
                     return _buildSpecialties(snapshot.data ?? []);
                   },
                 ),
-                const SizedBox(height: 24),
-                _buildBookingBanner(),
                 if (ticket != null) ...[
                   const SizedBox(height: 24),
                   _buildTicketCard(ticket),
