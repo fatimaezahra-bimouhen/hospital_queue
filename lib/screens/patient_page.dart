@@ -1,10 +1,12 @@
 ﻿
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/ticket.dart';
 import '../models/specialty.dart';
 import '../services/queue_service.dart';
 import '../services/doctor_service.dart';
+import '../services/notification_service.dart';
 import '../services/voice_service.dart';
 import 'doctors_page.dart';
 
@@ -28,6 +30,7 @@ class _PatientPageState extends State<PatientPage> {
   late Future<List<Specialty>> specialtiesFuture;
   Ticket? myTicket;
   String language = 'ar';
+  String? _alertedTicketId;
 
   bool get isArabic => language == 'ar';
 
@@ -42,6 +45,7 @@ class _PatientPageState extends State<PatientPage> {
 
     myTicket = queueService.myTicket;
     queueService.addListener(_refresh);
+    NotificationService.instance.prepare();
     specialtiesFuture = DoctorService.instance.getSpecialties();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -62,6 +66,51 @@ class _PatientPageState extends State<PatientPage> {
     setState(() {
       myTicket = queueService.myTicket;
     });
+
+    _checkTurnApproaching();
+  }
+
+  // Vrai quand il reste au plus 2 patients devant.
+  bool get isTurnApproaching {
+    final ticket = displayedTicket;
+    if (ticket == null || ticket.status != 'En attente') return false;
+
+    final isInQueue = _myWaitingQueue.any((item) => item.id == ticket.id);
+    return isInQueue && peopleAhead <= 2;
+  }
+
+  String get _approachingMessage => tr(
+    'اقترب دورك! المرجو الاستعداد.',
+    'Votre tour approche ! Veuillez vous préparer.',
+  );
+
+  // Alerte une seule fois par ticket (tant que l'application est ouverte).
+  Future<void> _checkTurnApproaching() async {
+    final ticket = displayedTicket;
+    if (ticket == null || !isTurnApproaching) return;
+    if (_alertedTicketId == ticket.id) return;
+    _alertedTicketId = ticket.id;
+
+    HapticFeedback.vibrate();
+    NotificationService.instance.showTurnApproaching(
+      title: 'MyTicket - ${ticket.number}',
+      body: _approachingMessage,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_approachingMessage),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+
+    try {
+      await VoiceService.instance.speak(
+        _approachingMessage,
+        language: language,
+      );
+    } catch (_) {
+      if (mounted) _showVoiceError();
+    }
   }
 
   Ticket? get displayedTicket {
@@ -527,7 +576,7 @@ class _PatientPageState extends State<PatientPage> {
             ),
             const Divider(height: 26),
             Text(
-              '${tr('التخصص', 'Spécialté')}: ${ticket.service}',
+              '${tr('التخصص', 'Spécialité')}: ${ticket.service}',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16),
             ),
@@ -542,7 +591,7 @@ class _PatientPageState extends State<PatientPage> {
             ],
             const SizedBox(height: 12),
             Text(
-              '${tr('الحالة', 'Status')}: ${_ticketStatus(ticket.status)}',
+              '${tr('الحالة', 'Statut')}: ${_ticketStatus(ticket.status)}',
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.bold,
@@ -550,6 +599,18 @@ class _PatientPageState extends State<PatientPage> {
               ),
             ),
             if (isWaiting) ...[
+              if (isTurnApproaching) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _approachingMessage,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange.shade900,
+                  ),
+                ),
+              ],
               const Divider(height: 28),
               Text(
                 tr(

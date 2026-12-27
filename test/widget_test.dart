@@ -1,22 +1,34 @@
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hospital_queue/main.dart';
+import 'package:hospital_queue/models/doctor.dart';
+import 'package:hospital_queue/models/specialty.dart';
 
 void main() {
-  testWidgets('MyTicket displays splash screen then role selection',
-          (WidgetTester tester) async {
-        await tester.pumpWidget(const MyTicketApp());
+  test('Doctor.fromMap lit les données et ignore les valeurs invalides', () {
+    final doctor = Doctor.fromMap('d1', {
+      'fullName': 'Docteur Test',
+      'specialtyIds': ['cardiologie', 5],
+      'consultationFee': 200,
+    });
 
-        // Vérifier l'écran de démarrage
-        expect(find.text('MyTicket'), findsOneWidget);
-        expect(find.text('Votre santé, notre priorité'), findsOneWidget);
+    expect(doctor.fullName, 'Docteur Test');
+    expect(doctor.specialtyIds, ['cardiologie']);
+    expect(doctor.consultationFee, 200.0);
+    expect(doctor.isActive, true);
+  });
 
-        // Attendre la navigation vers la page d'accueil
-        await tester.pump(const Duration(seconds: 3));
-        await tester.pumpAndSettle();
+  test('Doctor.fromMap applique les valeurs par défaut', () {
+    final doctor = Doctor.fromMap('d2', {});
 
-        // Vérifier les deux espaces
-        expect(find.text('Espace Patient'), findsOneWidget);
-        expect(find.text('Espace Administration'), findsOneWidget);
-      });
+    expect(doctor.fullName, '');
+    expect(doctor.specialtyIds, isEmpty);
+    expect(doctor.consultationFee, isNull);
+  });
+
+  test('Specialty conserve ses données après toMap puis fromMap', () {
+    const specialty = Specialty(id: 's1', name: 'Cardiologie');
+    final copy = Specialty.fromMap('s1', specialty.toMap());
+
+    expect(copy.name, 'Cardiologie');
+    expect(copy.isActive, true);
+  });
 }

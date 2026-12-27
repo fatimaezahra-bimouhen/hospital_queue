@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/patient_page.dart';
-import 'screens/admin_page.dart';
+import 'screens/admin_login_page.dart';
 import 'screens/display_page.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
             Navigator.push(
               routeContext,
               MaterialPageRoute(
-                builder: (_) => const AdminPage(),
+                builder: (_) => const AdminLoginPage(),
               ),
             );
           },
