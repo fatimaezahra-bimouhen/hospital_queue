@@ -672,8 +672,8 @@ class _PatientPageState extends State<PatientPage> {
               const SizedBox(height: 14),
               Text(
                 tr(
-                    'انتهى الفحص الخاص بك.',
-                    'Votre consultation est terminée.'
+                  'انتهى الفحص الخاص بك.',
+                  'Votre consultation est terminée.'
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(

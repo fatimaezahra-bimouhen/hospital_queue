@@ -380,7 +380,7 @@ class QueueService extends ChangeNotifier {
 
     if (followed.isNotEmpty) {
       _myTicket = followed.firstWhere(
-            (ticket) => ticket.status != 'Terminé',
+        (ticket) => ticket.status != 'Terminé',
         orElse: () => followed.last,
       );
       return;

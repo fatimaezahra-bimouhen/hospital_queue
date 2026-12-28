@@ -409,20 +409,6 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
             ),
             const SizedBox(height: 18),
 
-            OutlinedButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => AdminCalendarPage(
-                    specialty: widget.specialty,
-                  ),
-                ),
-              ),
-              icon: const Icon(Icons.calendar_month),
-              label: const Text('Calendrier des rendez-vous'),
-            ),
-            const SizedBox(height: 18),
-
             if (isLoading)
               const Center(
                 child: Padding(
@@ -753,6 +739,23 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
                   ),
                 ],
               ),
+            ),
+
+            const SizedBox(height: 14),
+
+            FilledButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AdminCalendarPage(doctor: widget.doctor),
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                minimumSize: const Size.fromHeight(52),
+              ),
+              icon: const Icon(Icons.calendar_month),
+              label: const Text('Calendrier des rendez-vous'),
             ),
 
             const SizedBox(height: 20),

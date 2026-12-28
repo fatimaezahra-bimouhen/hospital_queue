@@ -53,7 +53,7 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
       }
 
       result.sort(
-            (a, b) => _dateTimeOf(a.value).compareTo(_dateTimeOf(b.value)),
+        (a, b) => _dateTimeOf(a.value).compareTo(_dateTimeOf(b.value)),
       );
 
       if (!mounted) return;
@@ -191,22 +191,22 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
         body: isLoading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (hasError)
-                Text(tr(
-                  'تعذر تحميل المواعيد.',
-                  'Impossible de charger les rendez-vous.',
-                ))
-              else if (items.isEmpty)
-                Text(tr('لا توجد مواعيد.', 'Aucun rendez-vous.'))
-              else
-                ...items.map(_buildItem),
-            ],
-          ),
-        ),
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    if (hasError)
+                      Text(tr(
+                        'تعذر تحميل المواعيد.',
+                        'Impossible de charger les rendez-vous.',
+                      ))
+                    else if (items.isEmpty)
+                      Text(tr('لا توجد مواعيد.', 'Aucun rendez-vous.'))
+                    else
+                      ...items.map(_buildItem),
+                  ],
+                ),
+              ),
       ),
     );
   }

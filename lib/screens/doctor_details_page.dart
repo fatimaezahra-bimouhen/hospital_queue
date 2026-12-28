@@ -107,7 +107,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
     try {
       final appointments =
-      await AppointmentService.instance.getAppointmentsForDate(date);
+          await AppointmentService.instance.getAppointmentsForDate(date);
 
       if (!mounted || date != selectedDate) return;
 
@@ -375,7 +375,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
           ? _firstAvailableDate()
           : selectedDate,
       selectableDayPredicate: (day) =>
-      _isOpenDay(day) && !_isPastSlot(day, afternoonSlots.last),
+          _isOpenDay(day) && !_isPastSlot(day, afternoonSlots.last),
       firstDate: DateTime(today.year, today.month, today.day),
       lastDate: DateTime(today.year + 1, today.month, today.day),
       locale: isArabic ? const Locale('ar') : const Locale('fr'),
@@ -671,13 +671,13 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
           selected: isSelected,
           // Créneau passé ou déjà réservé : grisé.
           onSelected: _isPastSlot(selectedDate, time) ||
-              bookedSlots.contains(time)
+                  bookedSlots.contains(time)
               ? null
               : (_) {
-            setState(() {
-              selectedTime = time;
-            });
-          },
+                  setState(() {
+                    selectedTime = time;
+                  });
+                },
         );
       }).toList(),
     );
