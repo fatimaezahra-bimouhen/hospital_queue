@@ -1,4 +1,5 @@
 
+import 'admin_calendar_page.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -167,7 +168,7 @@ class _AdminPageState extends State<AdminPage> {
               )
             else
               ...specialties.map(
-                (specialty) => _SpecialtyCard(
+                    (specialty) => _SpecialtyCard(
                   specialty: specialty,
                   onTap: () {
                     Navigator.push(
@@ -218,7 +219,7 @@ class _AdminPageState extends State<AdminPage> {
           ],
         ),
       ),
-      ),
+    ),
     );
 
   }
@@ -271,7 +272,7 @@ class _SpecialtyCard extends StatelessWidget {
                   width: 58,
                   height: 58,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE0E7FF),
+                    color: const Color(0xFFDBEAFE),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(
@@ -363,7 +364,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
       setState(() {
         doctors = results[0] as List<Doctor>;
         appointments = results[1]
-            as List<QueryDocumentSnapshot<Map<String, dynamic>>>;
+        as List<QueryDocumentSnapshot<Map<String, dynamic>>>;
         isLoading = false;
       });
     } catch (e) {
@@ -385,7 +386,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Directionality(textDirection: TextDirection.ltr, child: Scaffold(
       appBar: AppBar(
         title: Text(widget.specialty.name),
       ),
@@ -405,6 +406,20 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
             const Text(
               'Sélectionnez un médecin pour gérer ses rendez-vous',
               style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 18),
+
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AdminCalendarPage(
+                    specialty: widget.specialty,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.calendar_month),
+              label: const Text('Calendrier des rendez-vous'),
             ),
             const SizedBox(height: 18),
 
@@ -452,7 +467,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
                           children: [
                             const CircleAvatar(
                               radius: 27,
-                              backgroundColor: Color(0xFFE0E7FF),
+                              backgroundColor: Color(0xFFDBEAFE),
                               child: Icon(
                                 Icons.person,
                                 color: primaryColor,
@@ -464,7 +479,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     doctor.fullName,
@@ -499,7 +514,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -580,8 +595,8 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
   }
 
   Future<void> _checkIn(
-    QueryDocumentSnapshot<Map<String, dynamic>> appointment,
-  ) async {
+      QueryDocumentSnapshot<Map<String, dynamic>> appointment,
+      ) async {
     if (processingIds.contains(appointment.id)) return;
 
     setState(() => processingIds.add(appointment.id));
@@ -604,11 +619,11 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
   }
 
   Future<void> _markAbsent(
-    QueryDocumentSnapshot<Map<String, dynamic>> appointment,
-  ) async {
+      QueryDocumentSnapshot<Map<String, dynamic>> appointment,
+      ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => Directionality(textDirection: TextDirection.ltr, child: AlertDialog(
         title: const Text('Confirmer l’absence'),
         content: const Text(
           'Voulez-vous vraiment marquer ce patient comme absent ?',
@@ -623,7 +638,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
             child: const Text('Confirmer'),
           ),
         ],
-      ),
+      )),
     );
 
     if (confirmed != true || !mounted) return;
@@ -679,7 +694,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tickets = queueService.tickets.where((ticket) {
+    final tickets = queueService.todayTickets.where((ticket) {
       return ticket.doctorId == widget.doctor.id;
     }).toList();
 
@@ -693,15 +708,15 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
 
     final finished = tickets
         .where((ticket) =>
-            ticket.status == 'Terminé' ||
-            ticket.status == 'TerminÃ©' ||
-            ticket.status == 'TerminÃƒÂ©')
+    ticket.status == 'Terminé' ||
+        ticket.status == 'TerminÃ©' ||
+        ticket.status == 'TerminÃƒÂ©')
         .toList();
 
     final sortedTickets = [...tickets]
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-    return Scaffold(
+    return Directionality(textDirection: TextDirection.ltr, child: Scaffold(
       appBar: AppBar(
         title: Text(widget.doctor.fullName),
       ),
@@ -713,7 +728,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFFE0E7FF),
+                color: const Color(0xFFDBEAFE),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(
@@ -813,19 +828,19 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
               height: 52,
               child: ElevatedButton.icon(
                 onPressed: current.isEmpty &&
-                        waiting.isNotEmpty &&
-                        !isCallingNext
+                    waiting.isNotEmpty &&
+                    !isCallingNext
                     ? _callNext
                     : null,
                 icon: isCallingNext
                     ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
                     : const Icon(Icons.campaign_outlined),
                 label: Text(
                   isCallingNext
@@ -880,17 +895,17 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
               )
             else
               ...sortedTickets.map(
-                (ticket) => _TicketCard(ticket: ticket),
+                    (ticket) => _TicketCard(ticket: ticket),
               ),
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildAppointmentCard(
-    QueryDocumentSnapshot<Map<String, dynamic>> appointment,
-  ) {
+      QueryDocumentSnapshot<Map<String, dynamic>> appointment,
+      ) {
     final data = appointment.data();
 
     final patientName = data['patientName'] as String? ?? 'Patient';
@@ -909,7 +924,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
             Row(
               children: [
                 const CircleAvatar(
-                  backgroundColor: Color(0xFFE0E7FF),
+                  backgroundColor: Color(0xFFDBEAFE),
                   child: Icon(Icons.person, color: primaryColor),
                 ),
                 const SizedBox(width: 12),
@@ -1042,7 +1057,7 @@ class _TicketHistoryPageState extends State<TicketHistoryPage> {
     }).toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    return Scaffold(
+    return Directionality(textDirection: TextDirection.ltr, child: Scaffold(
       appBar: AppBar(
         title: const Text('Tous les tickets'),
       ),
@@ -1060,12 +1075,12 @@ class _TicketHistoryPageState extends State<TicketHistoryPage> {
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: searchText.isNotEmpty
                     ? IconButton(
-                        onPressed: () {
-                          searchController.clear();
-                          setState(() => searchText = '');
-                        },
-                        icon: const Icon(Icons.close),
-                      )
+                  onPressed: () {
+                    searchController.clear();
+                    setState(() => searchText = '');
+                  },
+                  icon: const Icon(Icons.close),
+                )
                     : null,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -1117,19 +1132,19 @@ class _TicketHistoryPageState extends State<TicketHistoryPage> {
           Expanded(
             child: tickets.isEmpty
                 ? const Center(
-                    child: Text('Aucun ticket trouvé'),
-                  )
+              child: Text('Aucun ticket trouvé'),
+            )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: tickets.length,
-                    itemBuilder: (context, index) {
-                      return _TicketCard(ticket: tickets[index]);
-                    },
-                  ),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: tickets.length,
+              itemBuilder: (context, index) {
+                return _TicketCard(ticket: tickets[index]);
+              },
+            ),
           ),
         ],
       ),
-    );
+    ));
   }
 }
 
@@ -1234,10 +1249,10 @@ class _CurrentTicketCard extends StatelessWidget {
               icon: isLoading
                   ? const CircularProgressIndicator()
                   : const Icon(
-                      Icons.check_circle,
-                      color: Colors.green,
-                      size: 32,
-                    ),
+                Icons.check_circle,
+                color: Colors.green,
+                size: 32,
+              ),
             ),
           ],
         ),
@@ -1259,11 +1274,11 @@ class _TicketCard extends StatelessWidget {
     final color = isWaiting
         ? Colors.orange
         : isCurrent
-            ? Colors.blue
-            : Colors.green;
+        ? Colors.blue
+        : Colors.green;
 
     final status = ticket.status == 'TerminÃ©' ||
-            ticket.status == 'TerminÃƒÂ©'
+        ticket.status == 'TerminÃƒÂ©'
         ? 'Terminé'
         : ticket.status;
 
@@ -1280,7 +1295,7 @@ class _TicketCard extends StatelessWidget {
         ),
         subtitle: Text(
           '${ticket.patientName ?? 'Patient'}'
-          '\n${ticket.doctorName ?? ticket.service}',
+              '\n${ticket.doctorName ?? ticket.service}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -1292,8 +1307,8 @@ class _TicketCard extends StatelessWidget {
               isWaiting
                   ? Icons.hourglass_empty
                   : isCurrent
-                      ? Icons.person_search
-                      : Icons.check_circle,
+                  ? Icons.person_search
+                  : Icons.check_circle,
               color: color,
             ),
             const SizedBox(height: 3),
@@ -1322,14 +1337,14 @@ class _AppointmentStatus extends StatelessWidget {
     final label = status == 'checked_in'
         ? 'Présence confirmée'
         : status == 'absent'
-            ? 'Absent'
-            : 'En attente de présence';
+        ? 'Absent'
+        : 'En attente de présence';
 
     final color = status == 'checked_in'
         ? Colors.green
         : status == 'absent'
-            ? Colors.red
-            : Colors.orange;
+        ? Colors.red
+        : Colors.orange;
 
     return Row(
       children: [

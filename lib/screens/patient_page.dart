@@ -1,4 +1,4 @@
-﻿
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,6 +9,7 @@ import '../services/doctor_service.dart';
 import '../services/notification_service.dart';
 import '../services/voice_service.dart';
 import 'doctors_page.dart';
+import 'my_appointments_page.dart';
 
 class PatientPage extends StatefulWidget {
   final VoidCallback onAdminTap;
@@ -49,7 +50,9 @@ class _PatientPageState extends State<PatientPage> {
     specialtiesFuture = DoctorService.instance.getSpecialties();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _speakInstructions();
+      if (!mounted) return;
+      _speakInstructions();
+      _checkTurnApproaching();
     });
   }
 
@@ -127,7 +130,7 @@ class _PatientPageState extends State<PatientPage> {
     final ticket = displayedTicket;
     if (ticket == null) return [];
 
-    final waiting = queueService.tickets.where((item) {
+    final waiting = queueService.todayTickets.where((item) {
       if (item.status != 'En attente') return false;
 
       if (ticket.doctorId != null && ticket.doctorId!.isNotEmpty) {
@@ -166,6 +169,19 @@ class _PatientPageState extends State<PatientPage> {
         return 'الطب العام';
       default:
         return specialty.name;
+    }
+  }
+
+  Color _specialtyColor(String id) {
+    switch (id) {
+      case 'cardiologie':
+        return const Color(0xFFE11D48);
+      case 'pediatrie':
+        return const Color(0xFFD97706);
+      case 'dermatologie':
+        return const Color(0xFF9333EA);
+      default:
+        return const Color(0xFF2563EB);
     }
   }
 
@@ -413,7 +429,7 @@ class _PatientPageState extends State<PatientPage> {
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 19,
-            color: Color(0xFF526A9D),
+            color: Color(0xFF475D91),
           ),
         ),
         const SizedBox(height: 10),
@@ -456,14 +472,14 @@ class _PatientPageState extends State<PatientPage> {
               Container(
                 width: 88,
                 height: 88,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEAF2FF),
+                decoration: BoxDecoration(
+                  color: _specialtyColor(specialty.id).withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   _specialtyIcon(specialty.id),
                   size: 48,
-                  color: const Color(0xFF1765D8),
+                  color: _specialtyColor(specialty.id),
                 ),
               ),
               const SizedBox(height: 12),
@@ -488,7 +504,7 @@ class _PatientPageState extends State<PatientPage> {
                       isArabic
                           ? Icons.chevron_left_rounded
                           : Icons.chevron_right_rounded,
-                      color: const Color(0xFF526A9D),
+                      color: const Color(0xFF475D91),
                       size: 25,
                     ),
                   ],
@@ -546,7 +562,7 @@ class _PatientPageState extends State<PatientPage> {
         : Colors.green.shade800;
 
     return Card(
-      color: const Color(0xFFEFF6FF),
+      color: const Color(0xFFEAF2FF),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -656,8 +672,8 @@ class _PatientPageState extends State<PatientPage> {
               const SizedBox(height: 14),
               Text(
                 tr(
-                  'انتهى الفحص الخاص بك.',
-                  'Votre consultation est terminée.'
+                    'انتهى الفحص الخاص بك.',
+                    'Votre consultation est terminée.'
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -733,7 +749,7 @@ class _PatientPageState extends State<PatientPage> {
     return Directionality(
       textDirection: textDirection,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F7FF),
+        backgroundColor: const Color(0xFFF5F9FF),
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
@@ -749,6 +765,26 @@ class _PatientPageState extends State<PatientPage> {
                 _buildLanguageSelector(),
                 const SizedBox(height: 25),
                 _buildWelcome(),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    VoiceService.instance.stop();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => MyAppointmentsPage(
+                          language: language,
+                        ),
+                      ),
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  icon: const Icon(Icons.event_note),
+                  label: Text(tr('مواعيدي', 'Mes rendez-vous')),
+                ),
                 const SizedBox(height: 25),
                 FutureBuilder<List<Specialty>>(
                   future: specialtiesFuture,

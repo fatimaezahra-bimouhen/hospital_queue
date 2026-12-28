@@ -38,9 +38,46 @@ class QueueService extends ChangeNotifier {
   Ticket? _myTicket;
   String? _myTicketId;
 
+  // Rendez-vous réservés depuis ce téléphone.
+  static const String _myAppointmentsKey = 'myticket_appointment_ids';
+  List<String> _myAppointmentIds = [];
+
   Ticket? get myTicket => _myTicket;
 
   List<Ticket> get tickets => List.unmodifiable(_tickets);
+
+  // La file d'attente ne concerne que les tickets du jour.
+  List<Ticket> get todayTickets =>
+      _tickets.where((ticket) => _isToday(ticket.createdAt)).toList();
+
+  bool _isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
+
+  List<String> get myAppointmentIds => List.unmodifiable(_myAppointmentIds);
+
+  Future<void> unfollowAppointment(String appointmentId) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    _myAppointmentIds =
+        _myAppointmentIds.where((id) => id != appointmentId).toList();
+    await prefs.setStringList(_myAppointmentsKey, _myAppointmentIds);
+    notifyListeners();
+  }
+
+  // Suivre un rendez-vous : son ticket apparaîtra après le check-in.
+  Future<void> followAppointment(String appointmentId) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    _myAppointmentIds = {..._myAppointmentIds, appointmentId}.toList();
+    await prefs.setStringList(_myAppointmentsKey, _myAppointmentIds);
+
+    _updateMyTicket();
+    notifyListeners();
+  }
 
   String _extractFirstName(String fullName) {
     final parts = fullName.trim().split(RegExp(r'\s+'));
@@ -52,6 +89,7 @@ class QueueService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
 
     _myTicketId = prefs.getString(_myTicketIdKey);
+    _myAppointmentIds = prefs.getStringList(_myAppointmentsKey) ?? [];
 
     await prefs.remove('myticket_tickets');
     await prefs.remove('myticket_next_number');
@@ -241,13 +279,17 @@ class QueueService extends ChangeNotifier {
 
     if (waitingSnapshot.docs.isEmpty) return;
 
-    final waitingTickets = waitingSnapshot.docs.toList()
+    final waitingTickets = waitingSnapshot.docs.where((doc) {
+      return _isToday((doc.data()['createdAt'] as Timestamp).toDate());
+    }).toList()
       ..sort((a, b) {
         final dateA = (a.data()['createdAt'] as Timestamp).toDate();
         final dateB = (b.data()['createdAt'] as Timestamp).toDate();
 
         return dateA.compareTo(dateB);
       });
+
+    if (waitingTickets.isEmpty) return;
 
     final nextTicket = waitingTickets.first;
 
@@ -267,7 +309,10 @@ class QueueService extends ChangeNotifier {
 
       if (currentSnapshot != null &&
           currentSnapshot.exists &&
-          currentSnapshot.data()?['status'] == 'En cours') {
+          currentSnapshot.data()?['status'] == 'En cours' &&
+          _isToday(
+            (currentSnapshot.data()!['createdAt'] as Timestamp).toDate(),
+          )) {
         return;
       }
 
@@ -329,6 +374,18 @@ class QueueService extends ChangeNotifier {
 
   // Update the current patient's ticket using the latest Firestore data.
   void _updateMyTicket() {
+    final followed = todayTickets
+        .where((ticket) => _myAppointmentIds.contains(ticket.appointmentId))
+        .toList();
+
+    if (followed.isNotEmpty) {
+      _myTicket = followed.firstWhere(
+            (ticket) => ticket.status != 'Terminé',
+        orElse: () => followed.last,
+      );
+      return;
+    }
+
     if (_myTicketId == null) {
       _myTicket = null;
       return;

@@ -1,4 +1,4 @@
-﻿
+
 import 'package:flutter/material.dart';
 
 import '../models/doctor.dart';
@@ -62,11 +62,11 @@ class _DoctorsPageState extends State<DoctorsPage> {
 
     switch (widget.specialty.id) {
       case 'cardiologie':
-        return 'طب القلب';
+        return 'أمراض القلب';
       case 'pediatrie':
         return 'طب الأطفال';
       case 'dermatologie':
-        return 'طب الجلد';
+        return 'الأمراض الجلدية';
       case 'consultation_generale':
         return 'الطب العام';
       case 'ophtalmologie':
@@ -165,7 +165,7 @@ class _DoctorsPageState extends State<DoctorsPage> {
                 child: Icon(
                   Icons.medical_services_outlined,
                   size: 36,
-                  color: Color(0xFF176B87),
+                  color: Color(0xFF2563EB),
                 ),
               ),
               const SizedBox(height: 12),
@@ -194,7 +194,7 @@ class _DoctorsPageState extends State<DoctorsPage> {
                   const Icon(
                     Icons.touch_app,
                     size: 16,
-                    color: Color(0xFF176B87),
+                    color: Color(0xFF2563EB),
                   ),
                   const SizedBox(width: 4),
                   Flexible(

@@ -31,8 +31,8 @@ class _DisplayPageState extends State<DisplayPage> {
   static const Map<String, String> arabicServices = {
     'Consultation générale': 'الطب العام',
     'Pédiatrie': 'طب الأطفال',
-    'Cardiologie': 'طب القلب',
-    'Dermatologie': 'طب الجلد',
+    'Cardiologie': 'أمراض القلب',
+    'Dermatologie': 'الأمراض الجلدية',
   };
 
   String selectedService = 'Tous les services';
@@ -326,6 +326,11 @@ class _DisplayPageState extends State<DisplayPage> {
 
     previousCurrentTicketIds = currentIds;
 
+    // Chaque écran n'annonce que la spécialité sélectionnée.
+    if (selectedService != 'Tous les services') {
+      newCalls.removeWhere((ticket) => ticket.service != selectedService);
+    }
+
     if (newCalls.isEmpty) return;
 
     ScaffoldMessenger.of(context)
@@ -333,7 +338,7 @@ class _DisplayPageState extends State<DisplayPage> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            'Nouvel appel : ... Veuillez vous présenter !',
+            'Nouvel appel : veuillez vous présenter !',
           ),
           backgroundColor: const Color(0xFF2563EB),
           duration: const Duration(seconds: 5),
@@ -354,10 +359,10 @@ class _DisplayPageState extends State<DisplayPage> {
 
   List<Ticket> get filteredTickets {
     if (selectedService == 'Tous les services') {
-      return queueService.tickets;
+      return queueService.todayTickets;
     }
 
-    return queueService.tickets
+    return queueService.todayTickets
         .where((ticket) => ticket.service == selectedService)
         .toList();
   }
@@ -369,7 +374,7 @@ class _DisplayPageState extends State<DisplayPage> {
   }
 
   List<Ticket> get currentTickets {
-    return queueService.tickets
+    return filteredTickets
         .where((ticket) => ticket.status == 'En cours')
         .toList();
   }
@@ -387,82 +392,82 @@ class _DisplayPageState extends State<DisplayPage> {
   @override
   Widget build(BuildContext context) {
     return Directionality(
-        textDirection: TextDirection.ltr,
-        child: AnimatedBuilder(
-          animation: queueService,
-          builder: (context, child) {
-            return Scaffold(
-          backgroundColor: const Color(0xFFF1F5F9),
-          appBar: AppBar(
-            title: const Text(
-              "MyTicket - Écran d'affichage ",
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
+      textDirection: TextDirection.ltr,
+      child: AnimatedBuilder(
+        animation: queueService,
+        builder: (context, child) {
+          return Scaffold(
+            backgroundColor: const Color(0xFFF1F5F9),
+            appBar: AppBar(
+              title: const Text(
+                "MyTicket - Écran d'affichage ",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              backgroundColor: Colors.white,
+            ),
+            body: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 20),
+
+                    _buildServiceSelector(),
+                    const SizedBox(height: 24),
+
+                    _buildSectionTitle(
+                      ' Appels en cours',
+                      Icons.campaign,
+                      const Color(0xFF2563EB),
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (currentTickets.isEmpty)
+                      _buildEmptyCard('Aucun appel en cours')
+                    else
+                      _buildCurrentCallsGrid(),
+
+                    const SizedBox(height: 24),
+
+                    _buildSectionTitle(
+                      'Patients en attente',
+                      Icons.people_alt_outlined,
+                      const Color(0xFFF59E0B),
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (waitingTickets.isEmpty)
+                      _buildEmptyCard('Aucun patient en attente')
+                    else
+                      ...waitingTickets.map(_buildWaitingCard),
+
+                    const SizedBox(height: 24),
+
+                    _buildSectionTitle(
+                      'Consultations terminées',
+                      Icons.check_circle_outline,
+                      const Color(0xFF16A34A),
+                    ),
+                    const SizedBox(height: 12),
+
+                    if (finishedTickets.isEmpty)
+                      _buildEmptyCard('Aucune consultation terminée')
+                    else
+                      ...finishedTickets.reversed
+                          .map(_buildFinishedCard),
+                  ],
+                ),
               ),
             ),
-            backgroundColor: Colors.white,
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 20),
-
-                  _buildServiceSelector(),
-                  const SizedBox(height: 24),
-
-                  _buildSectionTitle(
-                    ' Appels en cours',
-                    Icons.campaign,
-                    const Color(0xFF2563EB),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (currentTickets.isEmpty)
-                    _buildEmptyCard('Aucun appel en cours')
-                  else
-                    _buildCurrentCallsGrid(),
-
-                  const SizedBox(height: 24),
-
-                  _buildSectionTitle(
-                    'Patients en attente',
-                    Icons.people_alt_outlined,
-                    const Color(0xFFF59E0B),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (waitingTickets.isEmpty)
-                    _buildEmptyCard('Aucun patient en attente')
-                  else
-                    ...waitingTickets.map(_buildWaitingCard),
-
-                  const SizedBox(height: 24),
-
-                  _buildSectionTitle(
-                    'Consultations terminées',
-                    Icons.check_circle_outline,
-                    const Color(0xFF16A34A),
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (finishedTickets.isEmpty)
-                    _buildEmptyCard('Aucune consultation terminée')
-                  else
-                    ...finishedTickets.reversed
-                        .map(_buildFinishedCard),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-        ),
+          );
+        },
+      ),
     );
-   }
+  }
 
   Widget _buildCurrentCallsGrid() {
     return LayoutBuilder(
@@ -794,7 +799,7 @@ class _DisplayPageState extends State<DisplayPage> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        subtitle: const Text('En attente'),
+        subtitle: Text('${ticket.doctorName ?? ''} • En attente'),
         trailing: const Icon(
           Icons.access_time,
           color: Color(0xFFF59E0B),
@@ -819,7 +824,7 @@ class _DisplayPageState extends State<DisplayPage> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        subtitle: Text(ticket.service),
+        subtitle: Text('${ticket.service} • ${ticket.doctorName ?? ''}'),
         trailing: const Text(
           'Terminé',
           style: TextStyle(

@@ -84,7 +84,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 style: TextStyle(
                   fontSize: 36,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E3A8A),
+                  color: Color(0xFF102B69),
                   letterSpacing: 1,
                 ),
               ),
@@ -120,7 +120,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               const SizedBox(height: 15),
               const Text(
-                '....Chargement',
+                'Chargement...',
                 style: TextStyle(
                   fontSize: 13,
                   color: Color(0xFF64748B),

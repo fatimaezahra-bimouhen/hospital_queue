@@ -1,4 +1,4 @@
-﻿
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +8,8 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../models/doctor.dart';
 import '../models/specialty.dart';
 import '../services/appointment_service.dart';
+import '../services/notification_service.dart';
+import '../services/queue_service.dart';
 import '../services/voice_service.dart';
 
 class DoctorDetailsPage extends StatefulWidget {
@@ -32,8 +34,12 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
   final stt.SpeechToText _speech = stt.SpeechToText();
 
-  DateTime selectedDate = DateTime.now();
+  // Mettre à true pour fermer les rendez-vous le dimanche.
+  static const bool closedOnSunday = false;
+
+  late DateTime selectedDate = _firstAvailableDate();
   String? selectedTime;
+  Set<String> bookedSlots = {};
 
   bool isBooking = false;
   bool allowNameAnnouncement = false;
@@ -67,16 +73,69 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
     '16:30',
   ];
 
+  bool _isOpenDay(DateTime date) =>
+      !closedOnSunday || date.weekday != DateTime.sunday;
+
+  bool _isPastSlot(DateTime date, String time) {
+    final parts = time.split(':');
+    final slot = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      int.parse(parts[0]),
+      int.parse(parts[1]),
+    );
+
+    return !slot.isAfter(DateTime.now());
+  }
+
+  // Premier jour ouvert qui a encore au moins un créneau à venir.
+  DateTime _firstAvailableDate() {
+    final now = DateTime.now();
+    var date = DateTime(now.year, now.month, now.day);
+
+    while (!_isOpenDay(date) || _isPastSlot(date, afternoonSlots.last)) {
+      date = DateTime(date.year, date.month, date.day + 1);
+    }
+
+    return date;
+  }
+
+  // Créneaux déjà réservés pour ce médecin à la date choisie.
+  Future<void> _loadBookedSlots() async {
+    final date = selectedDate;
+
+    try {
+      final appointments =
+      await AppointmentService.instance.getAppointmentsForDate(date);
+
+      if (!mounted || date != selectedDate) return;
+
+      setState(() {
+        bookedSlots = appointments
+            .where((item) => item.data()['doctorId'] == widget.doctor.id)
+            .map((item) => item.data()['timeSlot'] as String? ?? '')
+            .toSet();
+
+        if (bookedSlots.contains(selectedTime)) selectedTime = null;
+      });
+    } catch (e) {
+      // La transaction de réservation refuse quand même les doublons.
+      debugPrint('Booked slots error: $e');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadBookedSlots();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
       VoiceService.instance.speak(
         isArabic
-            ? 'أدخل اسمك باستخدام الكتابة  أو الميكروفون.'
+            ? 'أدخل اسمك باستخدام الكتابة أو الميكروفون.'
             : 'Saisissez votre nom complet à l’aide du clavier ou du microphone.',
         language: widget.language,
       );
@@ -312,11 +371,11 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
     final date = await showDatePicker(
       context: context,
-      initialDate: selectedDate.isBefore(
-        DateTime(today.year, today.month, today.day),
-      )
-          ? today
+      initialDate: selectedDate.isBefore(_firstAvailableDate())
+          ? _firstAvailableDate()
           : selectedDate,
+      selectableDayPredicate: (day) =>
+      _isOpenDay(day) && !_isPastSlot(day, afternoonSlots.last),
       firstDate: DateTime(today.year, today.month, today.day),
       lastDate: DateTime(today.year + 1, today.month, today.day),
       locale: isArabic ? const Locale('ar') : const Locale('fr'),
@@ -329,7 +388,9 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
       setState(() {
         selectedDate = date;
         selectedTime = null;
+        bookedSlots = {};
       });
+      await _loadBookedSlots();
     }
   }
 
@@ -368,6 +429,17 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
       return;
     }
 
+    if (_isPastSlot(selectedDate, selectedTime!)) {
+      setState(() => selectedTime = null);
+      _showMessage(
+        tr(
+          'هذه الساعة قد مرت. المرجو اختيار ساعة أخرى.',
+          'Cette heure est déjà passée. Veuillez en choisir une autre.',
+        ),
+      );
+      return;
+    }
+
     setState(() {
       isBooking = true;
     });
@@ -391,7 +463,28 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
         isBooking = false;
       });
 
+      await _loadBookedSlots();
+      if (!mounted) return;
+
       if (booked.success) {
+        await QueueService.instance.followAppointment(booked.appointmentId!);
+
+        final parts = selectedTime!.split(':');
+
+        await NotificationService.instance.scheduleReminders(
+          appointmentId: booked.appointmentId!,
+          appointment: DateTime(
+            selectedDate.year,
+            selectedDate.month,
+            selectedDate.day,
+            int.parse(parts[0]),
+            int.parse(parts[1]),
+          ),
+          title: tr('تذكير بموعدك', 'Rappel de rendez-vous'),
+          body: '${widget.doctor.fullName} - $_formattedDate $selectedTime',
+        );
+        if (!mounted) return;
+
         _showBookingConfirmation(patientName, booked.bookingCode!);
       } else {
         _showMessage(
@@ -515,8 +608,8 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
                 const SizedBox(height: 12),
                 Text(
                   tr(
-                    'مهم: احتفظ بهذا الرمز أو اكتبه في مكان آمن. ستحتاج إليه لاسترجاع معلومات موعدك لاحقاً.',
-                    'Important : conservez ce code en lieu sûr. Vous en aurez besoin pour retrouver les informations de votre rendez-vous.',
+                    'مهم: احتفظ بهذا الرمز أو اكتبه في مكان آمن. قدمه عند الاستقبال إذا طُلب منك.',
+                    'Important : conservez ce code en lieu sûr. Présentez-le à l’accueil si on vous le demande.',
                   ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13),
@@ -576,7 +669,11 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
             textDirection: TextDirection.ltr,
           ),
           selected: isSelected,
-          onSelected: (_) {
+          // Créneau passé ou déjà réservé : grisé.
+          onSelected: _isPastSlot(selectedDate, time) ||
+              bookedSlots.contains(time)
+              ? null
+              : (_) {
             setState(() {
               selectedTime = time;
             });

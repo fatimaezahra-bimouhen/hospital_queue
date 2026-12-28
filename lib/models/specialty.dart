@@ -1,4 +1,4 @@
-﻿class Specialty {
+class Specialty {
   final String id;
   final String name;
   final String description;

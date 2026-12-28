@@ -1,4 +1,4 @@
-﻿class Doctor {
+class Doctor {
   final String id;
   final String fullName;
   final List<String> specialtyIds;

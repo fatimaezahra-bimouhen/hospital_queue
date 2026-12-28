@@ -9,10 +9,12 @@ import 'package:crypto/crypto.dart';
 class AppointmentBookingResult {
   final bool success;
   final String? bookingCode;
+  final String? appointmentId;
 
   const AppointmentBookingResult({
     required this.success,
     this.bookingCode,
+    this.appointmentId,
   });
 }
 
@@ -144,6 +146,7 @@ class AppointmentService {
     return AppointmentBookingResult(
       success: success,
       bookingCode: success ? bookingCode : null,
+      appointmentId: success ? appointmentId : null,
     );
   }
 
@@ -164,6 +167,45 @@ class AppointmentService {
     });
 
     return appointments;
+  }
+
+  Future<Map<String, dynamic>?> getAppointment(String appointmentId) async {
+    final snapshot = await _appointments.doc(appointmentId).get();
+    return snapshot.data();
+  }
+
+  // Rendez-vous entre deux dates (la date de fin est exclue).
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+  getAppointmentsBetween(DateTime start, DateTime end) async {
+    final snapshot = await _appointments
+        .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('date', isLessThan: Timestamp.fromDate(end))
+        .get();
+
+    final appointments = snapshot.docs.toList();
+
+    appointments.sort((a, b) {
+      final timeA = a.data()['timeSlot'] as String? ?? '';
+      final timeB = b.data()['timeSlot'] as String? ?? '';
+      return timeA.compareTo(timeB);
+    });
+
+    return appointments;
+  }
+
+  // Annuler libère le créneau. Impossible après la confirmation de présence.
+  Future<void> cancelAppointment(String appointmentId) async {
+    final reference = _appointments.doc(appointmentId);
+
+    await _firestore.runTransaction<void>((transaction) async {
+      final snapshot = await transaction.get(reference);
+
+      if (snapshot.data()?['status'] != 'confirmed') {
+        throw StateError('Only confirmed appointments can be cancelled.');
+      }
+
+      transaction.delete(reference);
+    });
   }
 
   Future<String> checkInAppointment(String appointmentId) async {
