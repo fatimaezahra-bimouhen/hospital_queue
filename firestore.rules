@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function email() {
+      return request.auth != null ? request.auth.token.get('email', '') : '';
+    }
+    function isGeneral() {
+      return email() == 'admin@myticket.ma';
+    }
+    function isStaff() {
+      return email() in ['admin@myticket.ma', 'cardiologie@myticket.ma',
+        'pediatrie@myticket.ma', 'dermatologie@myticket.ma',
+        'generale@myticket.ma'];
+    }
+    function ownsSpecialty(id) {
+      return isGeneral()
+        || (email() == 'cardiologie@myticket.ma' && id == 'cardiologie')
+        || (email() == 'pediatrie@myticket.ma' && id == 'pediatrie')
+        || (email() == 'dermatologie@myticket.ma' && id == 'dermatologie')
+        || (email() == 'generale@myticket.ma' && id == 'consultation_generale');
+    }
+
+    match /specialties/{id} { allow read: if true; allow write: if isStaff(); }
+    match /doctors/{id}     { allow read: if true; allow write: if isStaff(); }
+    match /tickets/{id}     { allow read: if true; allow write: if isStaff(); }
+    match /counters/{id}    { allow read, write: if isStaff(); }
+    match /queue_locks/{id} { allow read, write: if isStaff(); }
+
+    match /appointments/{id} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.patientUid == request.auth.uid
+        && request.resource.data.status == 'confirmed';
+      allow update: if ownsSpecialty(resource.data.specialtyId);
+      allow delete: if request.auth != null
+        && resource.data.patientUid == request.auth.uid
+        && resource.data.status == 'confirmed';
+    }
+  }
+}
