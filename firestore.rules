@@ -32,9 +32,10 @@ service cloud.firestore {
         && request.resource.data.patientUid == request.auth.uid
         && request.resource.data.status == 'confirmed';
       allow update: if ownsSpecialty(resource.data.specialtyId);
-      allow delete: if request.auth != null
-        && resource.data.patientUid == request.auth.uid
-        && resource.data.status == 'confirmed';
+      allow delete: if resource.data.status == 'confirmed'
+        && (ownsSpecialty(resource.data.specialtyId)
+          || (request.auth != null
+            && resource.data.patientUid == request.auth.uid));
     }
   }
 }
