@@ -11,9 +11,9 @@ Réservez depuis votre téléphone, suivez votre tour, arrivez au bon moment.
 ![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=for-the-badge&logo=firebase&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 
-*Projet de développement mobile (sujet n° 13) · Faculté des Sciences d'Oujda · 2026–2027*
+*Projet de développement mobile · Faculté des Sciences d'Oujda · 2026–2027*
 
-[Fonctionnalités](#-fonctionnalités) · [Captures](#-captures-décran) · [Installation](#-installation) · [Auteurs](#-auteurs)
+[Fonctionnalités](#-fonctionnalités) · [Installation](#-installation) · [Auteurs](#-auteurs)
 
 </div>
 
@@ -36,7 +36,6 @@ flowchart LR
 |---|---|---|
 | Spécialités et médecins<br>Créneaux libres<br>Saisie du nom au clavier ou à la voix<br>Code de réservation<br>Annulation<br>3 rendez-vous à venir au maximum<br>Rappels la veille à 18 h et 2 h avant<br>Position dans la file et alerte | Actions de 08:30 à 17:30<br>Confirmation avec le code<br>Appel, absence, fin de consultation<br>Priorité aux urgences (appui long)<br>Ajout de médecins<br>Suppression des données des jours passés<br>Calendrier par médecin | Appels du jour<br>Médecin et salle<br>Filtre par spécialité<br>Annonce vocale |
 
-## 📱 Captures d'écran
 
 ### Espace patient
 
