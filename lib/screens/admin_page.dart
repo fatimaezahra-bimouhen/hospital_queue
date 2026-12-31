@@ -1,5 +1,6 @@
 
 import 'admin_calendar_page.dart';
+import '../services/clinic_hours.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -345,6 +346,7 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
   @override
   void initState() {
     super.initState();
+    AppointmentService.instance.cleanupPastDays(widget.specialty.id);
     _loadDoctors();
   }
 
@@ -378,6 +380,54 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
     }
   }
 
+  Future<void> _addDoctor() async {
+    var name = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: AlertDialog(
+          title: const Text('Ajouter un médecin'),
+          content: TextField(
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Nom du médecin'),
+            onChanged: (value) => name = value,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Ajouter'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || name.trim().isEmpty || !mounted) return;
+
+    try {
+      ClinicHours.ensureOpen();
+      await DoctorService.instance.addDoctor(
+        Doctor(
+          id: '',
+          fullName: name.trim(),
+          specialtyIds: [widget.specialty.id],
+        ),
+      );
+      await _loadDoctors();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erreur : $e')),
+      );
+    }
+  }
+
   int _appointmentCount(String doctorId) {
     return appointments.where((appointment) {
       return appointment.data()['doctorId'] == doctorId;
@@ -389,6 +439,11 @@ class _SpecialtyDoctorsPageState extends State<SpecialtyDoctorsPage> {
     return Directionality(textDirection: TextDirection.ltr, child: Scaffold(
       appBar: AppBar(
         title: Text(widget.specialty.name),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addDoctor,
+        icon: const Icon(Icons.person_add),
+        label: const Text('Ajouter un médecin'),
       ),
       body: RefreshIndicator(
         onRefresh: _loadDoctors,
@@ -585,9 +640,48 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
       ) async {
     if (processingIds.contains(appointment.id)) return;
 
+    var code = '';
+    final entered = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: AlertDialog(
+          title: const Text('Code de réservation'),
+          content: TextField(
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(hintText: 'MT-XXXXX-XXXXX'),
+            onChanged: (value) => code = value,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Vérifier'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (entered != true || !mounted) return;
+
     setState(() => processingIds.add(appointment.id));
 
     try {
+      final valid = await appointmentService.verifyBookingCode(
+        appointment.id,
+        code,
+      );
+
+      if (!valid) {
+        _message('Code de réservation incorrect.');
+        return;
+      }
+
       final number = await appointmentService.checkInAppointment(
         appointment.id,
       );
@@ -663,6 +757,15 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
     }
   }
 
+  Future<void> _togglePriority(Ticket ticket) async {
+    try {
+      await queueService.setPriority(ticket.id, !ticket.priority);
+      _message(ticket.priority ? 'Priorité retirée' : 'Urgence prioritaire');
+    } catch (e) {
+      _message('Erreur : $e');
+    }
+  }
+
   Future<void> _finishTicket(Ticket ticket) async {
     if (finishingIds.contains(ticket.id)) return;
 
@@ -700,7 +803,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
         .toList();
 
     final sortedTickets = [...tickets]
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      ..sort(Ticket.compareQueue);
 
     return Directionality(textDirection: TextDirection.ltr, child: Scaffold(
       appBar: AppBar(
@@ -742,6 +845,14 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
             ),
 
             const SizedBox(height: 14),
+
+            if (!ClinicHours.isOpen) ...[
+              const _EmptyCard(
+                message: ClinicHours.closedMessage,
+                icon: Icons.lock_clock,
+              ),
+              const SizedBox(height: 14),
+            ],
 
             FilledButton.icon(
               onPressed: () => Navigator.push(
@@ -830,7 +941,8 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
             SizedBox(
               height: 52,
               child: ElevatedButton.icon(
-                onPressed: current.isEmpty &&
+                onPressed: ClinicHours.isOpen &&
+                    current.isEmpty &&
                     waiting.isNotEmpty &&
                     !isCallingNext
                     ? _callNext
@@ -898,7 +1010,13 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
               )
             else
               ...sortedTickets.map(
-                    (ticket) => _TicketCard(ticket: ticket),
+                    (ticket) => _TicketCard(
+                  ticket: ticket,
+                  onTogglePriority:
+                  ticket.status == 'En attente' && ClinicHours.isOpen
+                      ? () => _togglePriority(ticket)
+                      : null,
+                ),
               ),
           ],
         ),
@@ -961,7 +1079,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
                 children: [
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: isProcessing
+                      onPressed: isProcessing || !ClinicHours.isOpen
                           ? null
                           : () => _checkIn(appointment),
                       icon: const Icon(Icons.check_circle_outline),
@@ -975,7 +1093,7 @@ class _DoctorManagementPageState extends State<DoctorManagementPage> {
                   const SizedBox(width: 8),
                   IconButton(
                     tooltip: 'Marquer absent',
-                    onPressed: isProcessing
+                    onPressed: isProcessing || !ClinicHours.isOpen
                         ? null
                         : () => _markAbsent(appointment),
                     icon: const Icon(
@@ -1266,8 +1384,9 @@ class _CurrentTicketCard extends StatelessWidget {
 
 class _TicketCard extends StatelessWidget {
   final Ticket ticket;
+  final VoidCallback? onTogglePriority;
 
-  const _TicketCard({required this.ticket});
+  const _TicketCard({required this.ticket, this.onTogglePriority});
 
   @override
   Widget build(BuildContext context) {
@@ -1288,6 +1407,10 @@ class _TicketCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 9),
       child: ListTile(
+        onLongPress: onTogglePriority,
+        tileColor: ticket.priority && isWaiting
+            ? Colors.red.withValues(alpha: 0.08)
+            : null,
         leading: CircleAvatar(
           backgroundColor: color.withValues(alpha: 0.12),
           child: Icon(Icons.person, color: color),

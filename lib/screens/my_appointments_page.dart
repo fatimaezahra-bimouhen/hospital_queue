@@ -16,6 +16,7 @@ class MyAppointmentsPage extends StatefulWidget {
 
 class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
   List<MapEntry<String, Map<String, dynamic>>> items = [];
+  Map<String, String> codes = {};
   bool isLoading = true;
   bool hasError = false;
 
@@ -49,16 +50,43 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
 
       for (final id in QueueService.instance.myAppointmentIds) {
         final data = await AppointmentService.instance.getAppointment(id);
-        if (data != null) result.add(MapEntry(id, data));
+        if (data == null) continue;
+
+        // Les rendez-vous des jours passés sont retirés de la liste.
+        final now = DateTime.now();
+        if (_dateTimeOf(data).isBefore(DateTime(now.year, now.month, now.day))) {
+          // Jamais confirmé : on l'annule aussi dans la base.
+          if (data['status'] == 'confirmed') {
+            try {
+              await AppointmentService.instance.cancelAppointment(id);
+            } catch (e) {
+              debugPrint('Expired appointment: $e');
+            }
+          }
+
+          await QueueService.instance.unfollowAppointment(id);
+          continue;
+        }
+
+        result.add(MapEntry(id, data));
       }
 
       result.sort(
         (a, b) => _dateTimeOf(a.value).compareTo(_dateTimeOf(b.value)),
       );
 
+      final savedCodes = <String, String>{};
+
+      for (final entry in result) {
+        final code = await AppointmentService.instance
+            .getSavedBookingCode(entry.key);
+        if (code != null) savedCodes[entry.key] = code;
+      }
+
       if (!mounted) return;
 
       setState(() {
+        codes = savedCodes;
         items = result;
         isLoading = false;
         hasError = false;
@@ -169,6 +197,19 @@ class _MyAppointmentsPageState extends State<MyAppointmentsPage> {
               _statusLabel(status),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
+            if (status == 'confirmed' && codes[item.key] != null) ...[
+              const SizedBox(height: 10),
+              Text(tr('رمز الحجز', 'Code de réservation')),
+              SelectableText(
+                codes[item.key]!,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
             if (canCancel)
               TextButton.icon(
                 onPressed: () => _cancel(item.key),

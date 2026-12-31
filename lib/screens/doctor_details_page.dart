@@ -107,7 +107,7 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
 
     try {
       final appointments =
-          await AppointmentService.instance.getAppointmentsForDate(date);
+      await AppointmentService.instance.getAppointmentsForDate(date);
 
       if (!mounted || date != selectedDate) return;
 
@@ -375,9 +375,9 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
           ? _firstAvailableDate()
           : selectedDate,
       selectableDayPredicate: (day) =>
-          _isOpenDay(day) && !_isPastSlot(day, afternoonSlots.last),
+      _isOpenDay(day) && !_isPastSlot(day, afternoonSlots.last),
       firstDate: DateTime(today.year, today.month, today.day),
-      lastDate: DateTime(today.year + 1, today.month, today.day),
+      lastDate: DateTime(today.year, today.month, today.day + 28),
       locale: isArabic ? const Locale('ar') : const Locale('fr'),
       cancelText: tr('إلغاء', 'Annuler'),
       confirmText: tr('تأكيد', 'Confirmer'),
@@ -392,6 +392,27 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
       });
       await _loadBookedSlots();
     }
+  }
+
+  static const int maxUpcoming = 3;
+
+  // Rendez-vous encore à venir réservés depuis ce téléphone.
+  Future<int> _upcomingCount() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var count = 0;
+
+    for (final id in QueueService.instance.myAppointmentIds) {
+      final data = await AppointmentService.instance.getAppointment(id);
+
+      if (data != null &&
+          data['status'] == 'confirmed' &&
+          !(data['date'].toDate() as DateTime).isBefore(today)) {
+        count++;
+      }
+    }
+
+    return count;
   }
 
   Future<void> _bookAppointment() async {
@@ -445,6 +466,19 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
     });
 
     try {
+      if (await _upcomingCount() >= maxUpcoming) {
+        if (!mounted) return;
+
+        setState(() => isBooking = false);
+        _showMessage(
+          tr(
+            'لا يمكن حجز أكثر من $maxUpcoming مواعيد قادمة من نفس الهاتف.',
+            'Maximum $maxUpcoming rendez-vous à venir par téléphone.',
+          ),
+        );
+        return;
+      }
+
       final booked =
       await AppointmentService.instance.bookAppointmentWithCode(
         patientName: patientName,
@@ -467,22 +501,33 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
       if (!mounted) return;
 
       if (booked.success) {
-        await QueueService.instance.followAppointment(booked.appointmentId!);
+        // Le rendez-vous est enregistré : une erreur dans le suivi ou les
+        // rappels ne doit pas cacher le code de réservation.
+        try {
+          await QueueService.instance.followAppointment(booked.appointmentId!);
+        } catch (e, s) {
+          debugPrint('Follow error: $e\n$s');
+        }
 
-        final parts = selectedTime!.split(':');
+        try {
+          final parts = selectedTime!.split(':');
 
-        await NotificationService.instance.scheduleReminders(
-          appointmentId: booked.appointmentId!,
-          appointment: DateTime(
-            selectedDate.year,
-            selectedDate.month,
-            selectedDate.day,
-            int.parse(parts[0]),
-            int.parse(parts[1]),
-          ),
-          title: tr('تذكير بموعدك', 'Rappel de rendez-vous'),
-          body: '${widget.doctor.fullName} - $_formattedDate $selectedTime',
-        );
+          await NotificationService.instance.scheduleReminders(
+            appointmentId: booked.appointmentId!,
+            appointment: DateTime(
+              selectedDate.year,
+              selectedDate.month,
+              selectedDate.day,
+              int.parse(parts[0]),
+              int.parse(parts[1]),
+            ),
+            title: tr('تذكير بموعدك', 'Rappel de rendez-vous'),
+            body: '${widget.doctor.fullName} - $_formattedDate $selectedTime',
+          );
+        } catch (e, s) {
+          debugPrint('Reminder error: $e\n$s');
+        }
+
         if (!mounted) return;
 
         _showBookingConfirmation(patientName, booked.bookingCode!);
@@ -494,7 +539,8 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
           ),
         );
       }
-    } catch (_) {
+    } catch (e, s) {
+      debugPrint('Booking error: $e\n$s');
       if (!mounted) return;
 
       setState(() {
@@ -671,13 +717,13 @@ class _DoctorDetailsPageState extends State<DoctorDetailsPage> {
           selected: isSelected,
           // Créneau passé ou déjà réservé : grisé.
           onSelected: _isPastSlot(selectedDate, time) ||
-                  bookedSlots.contains(time)
+              bookedSlots.contains(time)
               ? null
               : (_) {
-                  setState(() {
-                    selectedTime = time;
-                  });
-                },
+            setState(() {
+              selectedTime = time;
+            });
+          },
         );
       }).toList(),
     );

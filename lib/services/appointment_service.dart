@@ -4,7 +4,11 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:crypto/crypto.dart';
+
+import 'clinic_hours.dart';
 
 class AppointmentBookingResult {
   final bool success;
@@ -54,6 +58,41 @@ class AppointmentService {
   String _hashBookingCode(String code) {
     final bytes = utf8.encode(code);
     return sha256.convert(bytes).toString();
+  }
+
+  // Identité anonyme du patient, utilisée par les règles Firestore.
+  Future<void> _ensurePatientSignedIn() async {
+    if (FirebaseAuth.instance.currentUser != null) return;
+
+    try {
+      await FirebaseAuth.instance.signInAnonymously();
+    } catch (_) {
+      // Les règles Firestore refuseront l'écriture si elle est obligatoire.
+    }
+  }
+
+  // Le code reste lisible uniquement sur le téléphone du patient ;
+  // Firestore n'en garde que l'empreinte.
+  Future<void> _saveBookingCode(String appointmentId, String code) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('booking_code_$appointmentId', code);
+    } catch (e) {
+      debugPrint('Booking code not saved: $e');
+    }
+  }
+
+  Future<String?> getSavedBookingCode(String appointmentId) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('booking_code_$appointmentId');
+  }
+
+  // Vérifie le code présenté par le patient à la réception.
+  Future<bool> verifyBookingCode(String appointmentId, String code) async {
+    final data = await getAppointment(appointmentId);
+    final hash = _hashBookingCode(code.trim().toUpperCase());
+
+    return data?['bookingCodeHash'] == hash;
   }
 
   String _extractFirstName(String fullName) {
@@ -108,6 +147,7 @@ class AppointmentService {
 
     final bookingCode = _generateBookingCode();
     final bookingCodeHash = _hashBookingCode(bookingCode);
+    await _ensurePatientSignedIn();
     final patientUid = FirebaseAuth.instance.currentUser?.uid;
 
     final success = await _firestore.runTransaction<bool>(
@@ -142,6 +182,8 @@ class AppointmentService {
         return true;
       },
     );
+
+    if (success) await _saveBookingCode(appointmentId, bookingCode);
 
     return AppointmentBookingResult(
       success: success,
@@ -196,6 +238,7 @@ class AppointmentService {
   // Annuler libère le créneau. Impossible après la confirmation de présence.
   Future<void> cancelAppointment(String appointmentId) async {
     final reference = _appointments.doc(appointmentId);
+    await _ensurePatientSignedIn();
 
     await _firestore.runTransaction<void>((transaction) async {
       final snapshot = await transaction.get(reference);
@@ -209,6 +252,8 @@ class AppointmentService {
   }
 
   Future<String> checkInAppointment(String appointmentId) async {
+    ClinicHours.ensureOpen();
+
     final appointmentReference = _appointments.doc(appointmentId);
     final ticketReference = _tickets.doc();
 
@@ -243,11 +288,23 @@ class AppointmentService {
         throw StateError('Doctor ID is missing from this appointment.');
       }
 
+      final today = DateTime.now();
+      final date = (appointment['date'] as Timestamp).toDate();
+
+      if (date.year != today.year ||
+          date.month != today.month ||
+          date.day != today.day) {
+        throw StateError('Ce rendez-vous n’est pas prévu aujourd’hui.');
+      }
+
+      final dayKey = '${today.year}-${today.month}-${today.day}';
       final doctorCounter = _counterForDoctor(doctorId);
       final counterSnapshot = await transaction.get(doctorCounter);
 
-      final currentNumber =
-          (counterSnapshot.data()?['lastNumber'] as num?)?.toInt() ?? 0;
+      // La numérotation repart à 1 chaque jour.
+      final currentNumber = counterSnapshot.data()?['day'] == dayKey
+          ? (counterSnapshot.data()?['lastNumber'] as num?)?.toInt() ?? 0
+          : 0;
 
       final nextNumber = currentNumber + 1;
       final ticketNumber = 'A${nextNumber.toString().padLeft(3, '0')}';
@@ -265,6 +322,7 @@ class AppointmentService {
 
       transaction.set(doctorCounter, {
         'lastNumber': nextNumber,
+        'day': dayKey,
         'doctorId': doctorId,
         'doctorName': appointment['doctorName'],
       });
@@ -280,6 +338,8 @@ class AppointmentService {
         'patientName': patientName,
         'publicPatientName': publicPatientName,
         'allowNameAnnouncement': allowNameAnnouncement,
+        'timeSlot': appointment['timeSlot'],
+        'priority': false,
       });
 
       transaction.update(appointmentReference, {
@@ -293,7 +353,40 @@ class AppointmentService {
     });
   }
 
+  // Journées passées : les tickets et les rendez-vous jamais confirmés sont
+  // supprimés. Exécuté à l'ouverture d'une spécialité.
+  Future<void> cleanupPastDays(String specialtyId) async {
+    final now = DateTime.now();
+    final today = Timestamp.fromDate(DateTime(now.year, now.month, now.day));
+
+    try {
+      final oldTickets =
+          await _tickets.where('createdAt', isLessThan: today).get();
+
+      for (final doc in oldTickets.docs) {
+        await doc.reference.delete();
+      }
+
+      final oldAppointments =
+          await _appointments.where('date', isLessThan: today).get();
+
+      for (final doc in oldAppointments.docs) {
+        final data = doc.data();
+
+        if (data['specialtyId'] == specialtyId &&
+            data['status'] == 'confirmed') {
+          await doc.reference.delete();
+        }
+      }
+    } catch (e) {
+      // Sera réessayé à la prochaine ouverture.
+      debugPrint('Cleanup error: $e');
+    }
+  }
+
   Future<void> markAppointmentAbsent(String appointmentId) async {
+    ClinicHours.ensureOpen();
+
     final reference = _appointments.doc(appointmentId);
 
     await _firestore.runTransaction<void>((transaction) async {

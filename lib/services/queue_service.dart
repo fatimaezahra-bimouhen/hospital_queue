@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/ticket.dart';
+import 'clinic_hours.dart';
 
 class QueueService extends ChangeNotifier {
   QueueService._();
@@ -136,6 +137,8 @@ class QueueService extends ChangeNotifier {
                 data['publicPatientName'] as String?,
                 allowNameAnnouncement:
                 data['allowNameAnnouncement'] as bool? ?? false,
+                timeSlot: data['timeSlot'] as String?,
+                priority: data['priority'] as bool? ?? false,
               );
             }),
           );
@@ -254,6 +257,8 @@ class QueueService extends ChangeNotifier {
     String? service,
     String? doctorId,
   }) async {
+    ClinicHours.ensureOpen();
+
     final lockId = doctorId != null
         ? 'doctor_${Uri.encodeComponent(doctorId)}'
         : Uri.encodeComponent(service ?? 'all');
@@ -282,12 +287,7 @@ class QueueService extends ChangeNotifier {
     final waitingTickets = waitingSnapshot.docs.where((doc) {
       return _isToday((doc.data()['createdAt'] as Timestamp).toDate());
     }).toList()
-      ..sort((a, b) {
-        final dateA = (a.data()['createdAt'] as Timestamp).toDate();
-        final dateB = (b.data()['createdAt'] as Timestamp).toDate();
-
-        return dateA.compareTo(dateB);
-      });
+      ..sort((a, b) => Ticket.compareQueue(_queueEntry(a), _queueEntry(b)));
 
     if (waitingTickets.isEmpty) return;
 
@@ -336,8 +336,30 @@ class QueueService extends ChangeNotifier {
     });
   }
 
+  Ticket _queueEntry(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+
+    return Ticket(
+      id: doc.id,
+      number: data['number'] as String? ?? '',
+      service: data['service'] as String? ?? '',
+      status: data['status'] as String? ?? '',
+      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      timeSlot: data['timeSlot'] as String?,
+      priority: data['priority'] as bool? ?? false,
+    );
+  }
+
+  // Une urgence passe avant les autres patients en attente.
+  Future<void> setPriority(String id, bool priority) async {
+    ClinicHours.ensureOpen();
+    await _ticketsCollection.doc(id).update({'priority': priority});
+  }
+
   // Finish a patient's consultation and release the correct queue.
   Future<void> finishTicket(String id) async {
+    ClinicHours.ensureOpen();
+
     final ticketDocument = _ticketsCollection.doc(id);
 
     await _firestore.runTransaction<void>((transaction) async {
@@ -380,7 +402,7 @@ class QueueService extends ChangeNotifier {
 
     if (followed.isNotEmpty) {
       _myTicket = followed.firstWhere(
-        (ticket) => ticket.status != 'Terminé',
+            (ticket) => ticket.status != 'Terminé',
         orElse: () => followed.last,
       );
       return;
@@ -395,7 +417,10 @@ class QueueService extends ChangeNotifier {
           (ticket) => ticket.id == _myTicketId,
     );
 
-    _myTicket = index == -1 ? null : _tickets[index];
+    // Un ticket d'un jour passé n'est plus valable.
+    _myTicket = index == -1 || !_isToday(_tickets[index].createdAt)
+        ? null
+        : _tickets[index];
   }
 
   @override

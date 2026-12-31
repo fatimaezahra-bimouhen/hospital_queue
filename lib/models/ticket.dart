@@ -11,6 +11,8 @@ class Ticket {
   final String? patientName;
   final String? publicPatientName;
   final bool allowNameAnnouncement;
+  final String? timeSlot;
+  final bool priority;
 
   Ticket({
     required this.id,
@@ -24,5 +26,17 @@ class Ticket {
     this.patientName,
     this.publicPatientName,
     this.allowNameAnnouncement = false,
+    this.timeSlot,
+    this.priority = false,
   });
+
+  // Ordre de passage : urgences, puis heure du rendez-vous, puis arrivée.
+  static int compareQueue(Ticket a, Ticket b) {
+    if (a.priority != b.priority) return a.priority ? -1 : 1;
+
+    final slot = (a.timeSlot ?? '99:99').compareTo(b.timeSlot ?? '99:99');
+    if (slot != 0) return slot;
+
+    return a.createdAt.compareTo(b.createdAt);
+  }
 }

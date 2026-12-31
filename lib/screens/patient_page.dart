@@ -140,7 +140,7 @@ class _PatientPageState extends State<PatientPage> {
       return item.service == ticket.service;
     }).toList();
 
-    waiting.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    waiting.sort(Ticket.compareQueue);
     return waiting;
   }
 
@@ -648,6 +648,13 @@ class _PatientPageState extends State<PatientPage> {
               ),
               Text(
                 tr(
+                  'وقت الانتظار التقريبي: ${peopleAhead * 15} دقيقة',
+                  'Attente estimée : ${peopleAhead * 15} min',
+                ),
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                tr(
                   'هذا العدد يتغير حسب تقدم الطابور.',
                   'Ce nombre évolue selon l’avancement de la file d’attente.',
                 ),
@@ -672,8 +679,8 @@ class _PatientPageState extends State<PatientPage> {
               const SizedBox(height: 14),
               Text(
                 tr(
-                  'انتهى الفحص الخاص بك.',
-                  'Votre consultation est terminée.'
+                    'انتهى الفحص الخاص بك.',
+                    'Votre consultation est terminée.'
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
